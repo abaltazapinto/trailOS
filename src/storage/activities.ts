@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 
-import type { Activity, ActivitySource, GpsTrackPoint } from '../domain/activity';
+import type { Activity, ActivitySource, ActivitySummary, GpsTrackPoint } from '../domain/activity';
 
 let database: Promise<SQLite.SQLiteDatabase> | undefined;
 
@@ -110,6 +110,24 @@ type ActivityRow = Omit<Activity, 'startTime' | 'endTime' | 'trackPoints' | 'ele
   elevationGain: number | null;
 };
 
+function toActivitySummary(row: ActivityRow): ActivitySummary {
+  return {
+    ...row,
+    startTime: new Date(row.startTime),
+    endTime: new Date(row.endTime),
+    elevationGain: row.elevationGain ?? undefined,
+  };
+}
+
+export async function listActivitySummaries(): Promise<ActivitySummary[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<ActivityRow>(
+    `SELECT id, source, sport, startTime, endTime, duration, distance, averageSpeed, elevationGain
+     FROM activities ORDER BY startTime DESC, id ASC`,
+  );
+  return rows.map(toActivitySummary);
+}
+
 type TrackPointRow = Pick<GpsTrackPoint, 'latitude' | 'longitude'> & {
   timestamp: string | null;
   elevation: number | null;
@@ -126,10 +144,7 @@ export async function getActivity(id: string): Promise<Activity | null> {
      FROM track_points WHERE activityId = ? ORDER BY pointIndex`, id,
   );
   return {
-    ...row,
-    startTime: new Date(row.startTime),
-    endTime: new Date(row.endTime),
-    elevationGain: row.elevationGain ?? undefined,
+    ...toActivitySummary(row),
     trackPoints: points.map((point) => ({
       latitude: point.latitude,
       longitude: point.longitude,
