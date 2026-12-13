@@ -48,9 +48,13 @@
     },
     "extra": {
       "eas": {
-        "projectId": "cbe7f67c-4d10-47e2-bcbd-da262a914eb9"
+        "projectId": "27d285f3-a432-4407-a937-5171d5c66d17"
+      },
+      "router": {},
+      "expo-status-bar": {
+        "style": "light"
       }
     },
-    "owner": "abaltazapinto"
+    "owner": "abaltaza"
   }
 }

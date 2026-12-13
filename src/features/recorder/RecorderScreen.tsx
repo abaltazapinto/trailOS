@@ -18,6 +18,10 @@ import SportPicker from './SportPicker';
 import { type RecorderPermission, useActivityRecorder } from './useActivityRecorder';
 
 const NO_TRACK = [] as const;
+const headerActions = [
+  { route: '/history', label: 'History', accessibilityLabel: 'Activity history' },
+  { route: '/garmin', label: 'Garmin', accessibilityLabel: 'Garmin sync and import' },
+] as const;
 
 export default function RecorderScreen() {
   const recorder = useActivityRecorder();
@@ -35,16 +39,21 @@ export default function RecorderScreen() {
             </Text>
           </View>
         ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Garmin sync and import"
-            accessibilityState={{ disabled: recorder.saving }}
-            disabled={recorder.saving}
-            onPress={() => router.push('/garmin')}
-            style={({ pressed }) => [styles.headerAction, pressed && styles.pressed, recorder.saving && styles.disabled]}
-          >
-            <Text style={styles.headerActionText}>Garmin</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            {headerActions.map(({ route, label, accessibilityLabel }) => (
+              <Pressable
+                key={route}
+                accessibilityRole="button"
+                accessibilityLabel={accessibilityLabel}
+                accessibilityState={{ disabled: recorder.saving }}
+                disabled={recorder.saving}
+                onPress={() => router.push(route)}
+                style={({ pressed }) => [styles.headerAction, pressed && styles.pressed, recorder.saving && styles.disabled]}
+              >
+                <Text style={styles.headerActionText}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
         )}
       </View>
 
@@ -150,6 +159,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.md },
   header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { ...typography.title, color: colors.accent },
+  headerActions: { flexDirection: 'row' },
   headerAction: { minHeight: 48, paddingHorizontal: spacing.md, justifyContent: 'center' },
   headerActionText: { ...typography.body, fontWeight: '600', color: colors.textPrimary },
   chips: { flexDirection: 'row', gap: spacing.sm },

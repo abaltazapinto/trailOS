@@ -6,5 +6,21 @@ import { colors } from './src/ui/theme.ts';
 export default ({ config }: ConfigContext): ExpoConfig => {
   const { name, slug } = config;
   if (!name || !slug) throw new Error('app.json must define the app name and slug.');
-  return { ...config, name, slug, backgroundColor: colors.bg };
+  const base = { ...config, name, slug, backgroundColor: colors.bg };
+  if (process.env.APP_VARIANT === 'preview') {
+    return {
+      ...base,
+      name: 'trailOS Preview',
+      scheme: 'trailos-preview',
+      android: { ...base.android, package: 'com.trailos.app.preview' },
+    };
+  }
+  if (process.env.APP_VARIANT !== 'development') return base;
+
+  return {
+    ...base,
+    name: 'trailOS Dev',
+    scheme: 'trailos-dev',
+    android: { ...base.android, package: 'com.trailos.app.dev' },
+  };
 };

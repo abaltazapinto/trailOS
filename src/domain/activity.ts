@@ -34,3 +34,6 @@ export interface Activity {
   /** Total elevation gained in meters, when available. */
   elevationGain?: number;
 }
+
+/** Persisted metrics of a completed activity, without its GPS track. */
+export type ActivitySummary = Omit<Activity, 'trackPoints' | 'endTime'> & { endTime: Date };
