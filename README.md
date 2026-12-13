@@ -32,3 +32,7 @@ Local-first activity tracker for hiking, running and cycling.
 ## Status
 
 Early development.
+
+## Planned features
+
+- [Activity photos, galleries and share cards](docs/ACTIVITY_MEDIA.md) — future roadmap; no media implementation yet.
