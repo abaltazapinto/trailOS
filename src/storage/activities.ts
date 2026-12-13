@@ -13,7 +13,7 @@ async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
       CREATE TABLE IF NOT EXISTS activities (
         id TEXT PRIMARY KEY NOT NULL,
         source TEXT NOT NULL,
-        sport TEXT NOT NULL,
+        sport TEXT NOT NULL CHECK (sport IN ('hiking', 'running', 'cycling')),
         startTime TEXT NOT NULL,
         endTime TEXT NOT NULL,
         duration REAL NOT NULL,
@@ -24,7 +24,7 @@ async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
       CREATE TABLE IF NOT EXISTS recording_sessions (
         slot INTEGER PRIMARY KEY CHECK (slot = 1),
         id TEXT UNIQUE NOT NULL DEFAULT (lower(hex(randomblob(16)))),
-        sport TEXT NOT NULL,
+        sport TEXT NOT NULL CHECK (sport IN ('hiking', 'running', 'cycling')),
         startTime TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS recording_points (

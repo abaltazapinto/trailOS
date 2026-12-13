@@ -15,8 +15,24 @@ type SessionRow = Omit<RecordingSession, 'startTime'> & { startTime: string };
 
 export async function getRecordingSession(): Promise<RecordingSession | null> {
   const db = await getDatabase();
-  const row = await db.getFirstAsync<SessionRow>('SELECT id, sport, startTime FROM recording_sessions WHERE slot = 1');
-  return row && { ...row, startTime: new Date(row.startTime) };
+  const row = await db.getFirstAsync<Omit<SessionRow, 'sport'> & { sport: string }>(
+    'SELECT id, sport, startTime FROM recording_sessions WHERE slot = 1',
+  );
+  if (!row) return null;
+
+  if (!isSport(row.sport)) {
+    throw new Error('Stored recording has an unsupported sport.');
+  }
+
+  return {
+    id: row.id,
+    sport: row.sport,
+    startTime: new Date(row.startTime),
+  };
+}
+
+function isSport(value: string): value is Sport {
+  return value === 'hiking' || value === 'running' || value === 'cycling';
 }
 
 export async function beginRecordingSession(sport: Sport, startTime: Date): Promise<RecordingSession> {

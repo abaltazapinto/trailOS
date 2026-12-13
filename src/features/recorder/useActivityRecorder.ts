@@ -35,6 +35,14 @@ export interface RecorderPermission {
 
 // Allow only one SQLite write at a time. Stop accepting fixes if storage falls behind.
 const MAX_PENDING_FIXES = 32;
+const STORAGE_TIMEOUT_MS = 15_000;
+
+function withStorageTimeout<T>(operation: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Device storage operation timed out.')), STORAGE_TIMEOUT_MS);
+    operation.then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
+  });
+}
 
 // Fixes normally arrive in order; delayed samples are inserted at their GPS time.
 function insertFix(track: RecordingPoint[], point: RecordingPoint) {
@@ -64,12 +72,12 @@ function createPointWriter(id: string) {
   }
   function flush() {
     if (pending.length) writing ??= drain();
-    return writing ?? Promise.resolve();
+    return withStorageTimeout(writing ?? Promise.resolve());
   }
   return {
     pending,
     flush,
-    settle: () => writing?.catch(() => undefined),
+    settle: () => withStorageTimeout(writing?.catch(() => undefined) ?? Promise.resolve()),
   };
 }
 
@@ -93,6 +101,7 @@ export function useActivityRecorder() {
   const [permissionPending, setPermissionPending] = useState(true);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const permissionBusy = useRef(false);
+  const permissionCheck = useRef<Promise<boolean> | null>(null);
   const isRecording = recording !== null;
   const canStart = permission?.granted === true && !permissionPending && !permissionError
     && lookup === 'ready' && !recovery && !saving && !isRecording;
@@ -102,7 +111,7 @@ export function useActivityRecorder() {
 
   useEffect(() => {
     let current = true;
-    getRecordingSession().then((session) => {
+    withStorageTimeout(getRecordingSession()).then((session) => {
       if (!current) return;
       setRecovery(session);
       setLookup('ready');
@@ -122,12 +131,12 @@ export function useActivityRecorder() {
   }, []);
 
   const checkPermission = useCallback((request = false) => {
-    if (permissionBusy.current) return Promise.resolve(false);
+    if (permissionCheck.current) return permissionCheck.current;
     permissionBusy.current = true;
-    const permissionRequest = request
+    setPermissionPending(true);
+    const check = (request
       ? Location.requestForegroundPermissionsAsync()
-      : Location.getForegroundPermissionsAsync();
-    return permissionRequest.then((result) => {
+      : Location.getForegroundPermissionsAsync()).then((result) => {
       setPermission(result);
       setPermissionError(null);
       if (!result.granted) interrupt('Recording interrupted: location permission was lost.');
@@ -139,8 +148,11 @@ export function useActivityRecorder() {
       return false;
     }).finally(() => {
       permissionBusy.current = false;
+      permissionCheck.current = null;
       setPermissionPending(false);
     });
+    permissionCheck.current = check;
+    return check;
   }, [interrupt]);
 
   useEffect(() => {
@@ -152,14 +164,14 @@ export function useActivityRecorder() {
   }, [checkPermission]);
 
   const start = async () => {
-    if (!canStart || busy.current || active.current) return;
+    if (busy.current || active.current || lookup !== 'ready' || recovery || saving || isRecording) return;
     busy.current = true;
     setSaving(true);
     setRecordingError(null);
     setSaveMessage(null);
     try {
       if (!await checkPermission()) return;
-      const session = await beginRecordingSession(sport, new Date());
+      const session = await withStorageTimeout(beginRecordingSession(sport, new Date()));
       writer.current = createPointWriter(session.id);
       stoppedAt.current = undefined;
       active.current = session;
@@ -189,10 +201,10 @@ export function useActivityRecorder() {
     try {
       if (action === 'discard') {
         await writer.current?.settle();
-        await discardRecordingSession(session.id);
+        await withStorageTimeout(discardRecordingSession(session.id));
       } else {
-        await writer.current?.flush();
-        await finishRecordingSession(session.id, stoppedAt.current);
+        await withStorageTimeout(writer.current?.flush() ?? Promise.resolve());
+        await withStorageTimeout(finishRecordingSession(session.id, stoppedAt.current));
       }
       writer.current = null;
       setTrackPoints([]);
@@ -306,8 +318,8 @@ export function useActivityRecorder() {
     saving,
     saveMessage,
     recovery,
-    savePartial: () => { if (recovery) void resolveSession(recovery, 'save'); },
-    discard: () => { if (recovery) void resolveSession(recovery, 'discard'); },
+    savePartial: () => recovery ? resolveSession(recovery, 'save') : Promise.resolve(),
+    discard: () => recovery ? resolveSession(recovery, 'discard') : Promise.resolve(),
     lookupFailed: lookup === 'failed',
     retryLookup: () => setLookupAttempt((attempt) => attempt + 1),
     recordingError,

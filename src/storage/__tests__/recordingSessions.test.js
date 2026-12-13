@@ -101,6 +101,14 @@ test('discard removes only the chosen session and rejects late fixes', async () 
   expect(await require('../activities').listActivitySummaries()).toEqual([]);
 });
 
+test('rejects unsupported persisted sports during recovery', async () => {
+  const { id } = await sessions.beginRecordingSession('running', startTime);
+  mockConnection.exec("PRAGMA ignore_check_constraints = ON");
+  mockConnection.prepare('UPDATE recording_sessions SET sport = ? WHERE id = ?').run('swimming', id);
+  mockConnection.exec("PRAGMA ignore_check_constraints = OFF");
+  await expect(sessions.getRecordingSession()).rejects.toThrow('unsupported sport');
+});
+
 test('failed writes and failed finalization preserve the session for retry', async () => {
   const { id } = await sessions.beginRecordingSession('cycling', startTime);
   await sessions.appendRecordingPoints(id, [fix(1, 41)]);

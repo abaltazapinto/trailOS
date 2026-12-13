@@ -45,6 +45,7 @@ beforeEach(() => {
   store.beginRecordingSession.mockResolvedValue(session);
   store.appendRecordingPoints.mockResolvedValue(undefined);
   store.finishRecordingSession.mockResolvedValue(undefined);
+  store.discardRecordingSession.mockResolvedValue(undefined);
 });
 afterEach(async () => {
   await act(async () => screen.unmount());
@@ -146,9 +147,31 @@ test('slow storage interrupts a burst with a bounded backlog and drains it befor
   expect(accepted).toBeLessThan(100);
   expect(store.appendRecordingPoints).toHaveBeenCalledTimes(1);
   expect(recorder.current!.recovery).toEqual(session);
-  await act(async () => { recorder.current!.savePartial(); complete(); });
-  expect(store.appendRecordingPoints.mock.calls.flatMap(([, batch]) => batch)).toHaveLength(accepted);
+
+  await act(async () => {
+    recorder.current!.savePartial();
+    await Promise.resolve();
+
+    expect(store.finishRecordingSession).not.toHaveBeenCalled();
+
+    complete();
+  });
+	expect(store.appendRecordingPoints.mock.calls.flatMap(([, batch]) => batch)).toHaveLength(accepted);
   expect(store.finishRecordingSession).toHaveBeenCalledWith(session.id, undefined);
+});
+
+test('permission taps await an in-flight foreground check', async () => {
+  let resolvePermission!: (value: Location.LocationPermissionResponse) => void;
+  location.getForegroundPermissionsAsync.mockImplementationOnce(() =>
+    new Promise((resolve) => { resolvePermission = resolve; }));
+  await mount();
+  await act(async () => {
+    const appStateCheck = recorder.current!.start();
+    const startTap = recorder.current!.start();
+    resolvePermission(granted as Location.LocationPermissionResponse);
+    await Promise.all([appStateCheck, startTap]);
+  });
+  expect(store.beginRecordingSession).toHaveBeenCalledTimes(1);
 });
 
 test('a failed startup lookup blocks Start and can be retried', async () => {
