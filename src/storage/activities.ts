@@ -13,13 +13,27 @@ async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
       CREATE TABLE IF NOT EXISTS activities (
         id TEXT PRIMARY KEY NOT NULL,
         source TEXT NOT NULL,
-        sport TEXT NOT NULL,
+        sport TEXT NOT NULL CHECK (sport IN ('hiking', 'running', 'cycling')),
         startTime TEXT NOT NULL,
         endTime TEXT NOT NULL,
         duration REAL NOT NULL,
         distance REAL NOT NULL,
         averageSpeed REAL NOT NULL,
         elevationGain REAL
+      );
+      CREATE TABLE IF NOT EXISTS recording_sessions (
+        slot INTEGER PRIMARY KEY CHECK (slot = 1),
+        id TEXT UNIQUE NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+        sport TEXT NOT NULL CHECK (sport IN ('hiking', 'running', 'cycling')),
+        startTime TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS recording_points (
+        sessionId TEXT NOT NULL REFERENCES recording_sessions(id) ON DELETE CASCADE,
+        timestamp TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        elevation REAL,
+        PRIMARY KEY (sessionId, timestamp, latitude, longitude)
       );
       CREATE TABLE IF NOT EXISTS track_points (
         activityId TEXT NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
@@ -39,7 +53,7 @@ async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
   }
 }
 
-function getDatabase(): Promise<SQLite.SQLiteDatabase> {
+export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   database ??= openDatabase().catch((error) => {
     database = undefined;
     throw error;
