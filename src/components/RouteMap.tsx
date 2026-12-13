@@ -1,4 +1,6 @@
-import { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
+import {
+  Camera, GeoJSONSource, type InitialViewState, Layer, type LngLatBounds, Map, NativeUserLocation,
+} from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
@@ -12,6 +14,39 @@ import { colors } from '../ui/theme';
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 
 const DEFAULT_ZOOM = 15;
+const ROUTE_PADDING = { top: 36, right: 36, bottom: 36, left: 36 };
+/** Spans narrower than this (about 1 m) are treated as a single position. */
+const MIN_BOUNDS_SPAN_DEGREES = 1e-5;
+
+/** The Recorder's original camera: fixed zoom, positioned by user tracking. */
+const RECORDER_VIEW_STATE: InitialViewState = { zoom: DEFAULT_ZOOM };
+
+/** Bounds of the finite coordinates in one pass; null when there are none. */
+function trackBounds(track: readonly GpsTrackPoint[]): LngLatBounds | null {
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const { longitude, latitude } of track) {
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) continue;
+    if (longitude < west) west = longitude;
+    if (longitude > east) east = longitude;
+    if (latitude < south) south = latitude;
+    if (latitude > north) north = latitude;
+  }
+  return west <= east ? [west, south, east, north] : null;
+}
+
+/** Fits the whole route, or centres on it when it collapses to one position. */
+function routeViewState(track: readonly GpsTrackPoint[]): InitialViewState {
+  const bounds = trackBounds(track);
+  if (!bounds) return RECORDER_VIEW_STATE;
+  const [west, south, east, north] = bounds;
+  if (east - west < MIN_BOUNDS_SPAN_DEGREES && north - south < MIN_BOUNDS_SPAN_DEGREES) {
+    return { center: [(west + east) / 2, (south + north) / 2], zoom: DEFAULT_ZOOM };
+  }
+  return { bounds, padding: ROUTE_PADDING };
+}
 
 interface RouteMapProps {
   /** Route to draw, in traversal order. Fewer than two points draws nothing. */
@@ -20,11 +55,15 @@ interface RouteMapProps {
   showUserLocation: boolean;
   /** Keeps the camera centred on the device position and disables panning. */
   followUser: boolean;
+  fitRoute?: boolean;
+  showRouteMarkers?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Dark outdoor map with an optional route line and the user's position. */
-export default function RouteMap({ track, showUserLocation, followUser, style }: RouteMapProps) {
+export default function RouteMap({
+  track, showUserLocation, followUser, fitRoute = false, showRouteMarkers = false, style,
+}: RouteMapProps) {
   const route = useMemo<GeoJSON.Feature<GeoJSON.LineString> | null>(() => (
     track.length < 2 ? null : {
       type: 'Feature',
@@ -35,6 +74,21 @@ export default function RouteMap({ track, showUserLocation, followUser, style }:
       },
     }
   ), [track]);
+  const markers = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => ({
+    type: 'FeatureCollection',
+    features: track.length > 0 ? [track[0], track[track.length - 1].latitude === track[0].latitude
+      && track[track.length - 1].longitude === track[0].longitude ? null : track[track.length - 1]]
+      .filter((point): point is GpsTrackPoint => point !== null)
+      .map((point, index) => ({
+    type: 'Feature' as const,
+    properties: { label: index === 0 ? 'S' : 'F' },
+    geometry: { type: 'Point' as const, coordinates: [point.longitude, point.latitude] },
+      })) : [],
+  }), [track]);
+  const initialViewState = useMemo(
+    () => (fitRoute ? routeViewState(track) : RECORDER_VIEW_STATE),
+    [fitRoute, track],
+  );
 
   return (
     <Map
@@ -50,7 +104,7 @@ export default function RouteMap({ track, showUserLocation, followUser, style }:
       touchPitch={false}
     >
       <Camera
-        initialViewState={{ zoom: DEFAULT_ZOOM }}
+        initialViewState={initialViewState}
         trackUserLocation={followUser && showUserLocation ? 'default' : undefined}
       />
       {showUserLocation && <NativeUserLocation />}
@@ -62,6 +116,13 @@ export default function RouteMap({ track, showUserLocation, followUser, style }:
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
             paint={{ 'line-color': colors.accent, 'line-width': 5 }}
           />
+        </GeoJSONSource>
+      )}
+      {showRouteMarkers && track.length > 0 && (
+        <GeoJSONSource id="route-markers" data={markers}>
+          <Layer id="route-marker-dots" type="circle" paint={{
+            'circle-color': colors.accent, 'circle-radius': 8, 'circle-stroke-color': colors.bg, 'circle-stroke-width': 2,
+          }} />
         </GeoJSONSource>
       )}
     </Map>

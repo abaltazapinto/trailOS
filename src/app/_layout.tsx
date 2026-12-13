@@ -25,6 +25,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ title: 'Activity history' }} />
+        <Stack.Screen name="activity/[id]" options={{ title: 'Activity detail' }} />
         <Stack.Screen name="garmin" options={{ presentation: 'modal', title: 'Import activities' }} />
       </Stack>
       <StatusBar style="light" />

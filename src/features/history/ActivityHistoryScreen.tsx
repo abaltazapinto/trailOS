@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AppState, FlatList, StyleSheet, Text, View } from 'react-native';
+import { AppState, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ActivitySource, ActivitySummary } from '../../domain/activity';
@@ -21,7 +21,12 @@ const localDateTime = new Intl.DateTimeFormat(undefined, {
 
 function ActivityCard({ item }: { item: ActivitySummary }) {
   return (
-    <View style={styles.card}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${sportLabels[item.sport]} · ${localDateTime.format(item.startTime)} · ${sourceLabels[item.source]}`}
+      onPress={() => router.push({ pathname: '/activity/[id]', params: { id: item.id } })}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
       <Text accessibilityRole="header" style={styles.title}>{sportLabels[item.sport]}</Text>
       <Text style={styles.subtitle}>{localDateTime.format(item.startTime)} · {sourceLabels[item.source]}</Text>
       <View style={styles.metrics}>
@@ -44,7 +49,7 @@ function ActivityCard({ item }: { item: ActivitySummary }) {
           </View>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -105,4 +110,5 @@ const styles = StyleSheet.create({
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.sm },
   cell: { flexGrow: 1, flexBasis: '45%' },
   message: { ...typography.body, color: colors.textSecondary },
+  pressed: { opacity: 0.75 },
 });
