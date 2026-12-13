@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import RouteMap from '../../components/RouteMap';
@@ -26,6 +27,31 @@ const headerActions = [
 export default function RecorderScreen() {
   const recorder = useActivityRecorder();
   const { isRecording, permission, sport } = recorder;
+  const discardPrompt = useRef<symbol | null>(null);
+
+  // Ignore native alert callbacks after the session changes or the Recorder closes.
+  useEffect(() => () => { discardPrompt.current = null; }, [recorder.recovery?.id, recorder.saving]);
+
+  function confirmDiscard() {
+    if (!recorder.recovery || recorder.saving || discardPrompt.current) return;
+    const prompt = Symbol();
+    discardPrompt.current = prompt;
+    function dismiss() {
+      if (discardPrompt.current === prompt) discardPrompt.current = null;
+    }
+    Alert.alert('Discard activity?', 'This will permanently delete the recoverable recording and its GPS points.', [
+      { text: 'Cancel', style: 'cancel', isPreferred: true, onPress: dismiss },
+      {
+        text: 'Discard activity',
+        style: 'destructive',
+        onPress: () => {
+          if (discardPrompt.current !== prompt) return;
+          dismiss();
+          recorder.discard();
+        },
+      },
+    ], { cancelable: true, onDismiss: dismiss });
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
@@ -86,6 +112,30 @@ export default function RecorderScreen() {
             </View>
           </View>
         </>
+      ) : recorder.recovery || recorder.lookupFailed ? (
+        <View style={styles.recovery}>
+          <Text accessibilityRole="header" style={styles.permissionTitle}>
+            {recorder.recovery ? 'Interrupted recording' : 'Could not check for a recording'}
+          </Text>
+          {recorder.recovery ? (
+            <>
+              <Text style={styles.message}>
+                {sportLabels[recorder.recovery.sport]} · {recorder.recovery.startTime.toLocaleString()}
+              </Text>
+              <Pressable accessibilityRole="button" disabled={recorder.saving}
+                onPress={() => { if (!discardPrompt.current) recorder.savePartial(); }} style={styles.link}>
+                <Text style={styles.linkText}>Save partial activity</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={recorder.saving} onPress={confirmDiscard} style={styles.link}>
+                <Text style={styles.linkText}>Discard</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={recorder.retryLookup} style={styles.link}>
+              <Text style={styles.linkText}>Retry checking device storage</Text>
+            </Pressable>
+          )}
+        </View>
       ) : (
         <>
           <View style={styles.map}>
@@ -105,23 +155,20 @@ export default function RecorderScreen() {
           {recorder.saveMessage && (
             <Text accessibilityLiveRegion="polite" style={styles.message}>{recorder.saveMessage}</Text>
           )}
-          {recorder.canRetrySave && (
-            <Pressable accessibilityRole="button" onPress={recorder.retrySave} style={styles.link}>
-              <Text style={styles.linkText}>Retry saving activity</Text>
-            </Pressable>
-          )}
-          {recorder.recordingError && (
-            <Text accessibilityRole="alert" style={[styles.message, styles.error]}>{recorder.recordingError}</Text>
-          )}
         </>
       )}
 
-      <RecorderControls
-        isRecording={isRecording}
-        canStart={recorder.canStart}
-        onStart={recorder.start}
-        onStop={recorder.stop}
-      />
+      {recorder.recordingError && (
+        <Text accessibilityRole="alert" style={[styles.message, styles.error]}>{recorder.recordingError}</Text>
+      )}
+      {!recorder.recovery && !recorder.lookupFailed && (
+        <RecorderControls
+          isRecording={isRecording}
+          canStart={recorder.canStart}
+          onStart={recorder.start}
+          onStop={recorder.stop}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -186,6 +233,7 @@ const styles = StyleSheet.create({
   error: { color: colors.danger },
   permission: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.sm },
   permissionTitle: { ...typography.title, color: colors.textPrimary },
+  recovery: { flex: 1, justifyContent: 'center', gap: spacing.sm },
   link: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   linkText: { ...typography.body, fontWeight: '600', color: colors.accent },
   pressed: { opacity: 0.75 },

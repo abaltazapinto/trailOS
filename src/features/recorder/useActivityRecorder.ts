@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 
-import type { Activity, GpsTrackPoint, Sport } from '../../domain/activity';
+import type { Sport } from '../../domain/activity';
 import {
   calculateAverageSpeed,
   calculateDuration,
   calculateElevationGain,
   calculateTrackDistance,
 } from '../../domain/activityMetrics';
-import { saveCompletedActivity } from '../../storage/activities';
+import {
+  appendRecordingPoints, beginRecordingSession, discardRecordingSession, finishRecordingSession,
+  getRecordingSession, type RecordingPoint, type RecordingSession,
+} from '../../storage/recordingSessions';
 
 /** Foreground location permission, reduced to what the Recorder UI needs. */
 export type PermissionStatus =
@@ -30,117 +33,115 @@ export interface RecorderPermission {
   error: string | null;
 }
 
-/**
- * Recorder state machine: foreground location permission, GPS watcher, timer,
- * live metrics and local persistence with retry. Values are canonical SI units.
- */
+// Allow only one SQLite write at a time. Stop accepting fixes if storage falls behind.
+const MAX_PENDING_FIXES = 32;
+
+// Fixes normally arrive in order; delayed samples are inserted at their GPS time.
+function insertFix(track: RecordingPoint[], point: RecordingPoint) {
+  const last = track.at(-1);
+  if (!last || last.timestamp < point.timestamp) return [...track, point];
+  let index = track.length;
+  while (index > 0 && track[index - 1].timestamp > point.timestamp) index--;
+  for (let i = index - 1; i >= 0 && track[i].timestamp.getTime() === point.timestamp.getTime(); i--) {
+    if (track[i].latitude === point.latitude && track[i].longitude === point.longitude) return track;
+  }
+  return [...track.slice(0, index), point, ...track.slice(index)];
+}
+
+function createPointWriter(id: string) {
+  const pending: RecordingPoint[] = [];
+  let writing: Promise<void> | undefined;
+  async function drain() {
+    try {
+      while (pending.length) {
+        const batch = pending.slice();
+        await appendRecordingPoints(id, batch);
+        pending.splice(0, batch.length);
+      }
+    } finally {
+      writing = undefined;
+    }
+  }
+  function flush() {
+    if (pending.length) writing ??= drain();
+    return writing ?? Promise.resolve();
+  }
+  return {
+    pending,
+    flush,
+    settle: () => writing?.catch(() => undefined),
+  };
+}
+
 export function useActivityRecorder() {
   const [sport, setSport] = useState<Sport>('hiking');
-  const [state, setState] = useState<'idle' | 'recording'>('idle');
-  const [trackPoints, setTrackPoints] = useState<GpsTrackPoint[]>([]);
-  const pointsRef = useRef<GpsTrackPoint[]>([]);
-  const watcherReady = useRef(false);
-  const [pendingActivity, setPendingActivity] = useState<Omit<Activity, 'id'> | null>(null);
+  const [recording, setRecording] = useState<RecordingSession | null>(null);
+  const [recovery, setRecovery] = useState<RecordingSession | null>(null);
+  const [lookup, setLookup] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [trackPoints, setTrackPoints] = useState<RecordingPoint[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const saveBusy = useRef(false);
+  const busy = useRef(false);
+  const active = useRef<RecordingSession | null>(null);
+  const writer = useRef<ReturnType<typeof createPointWriter> | null>(null);
+  const stoppedAt = useRef<Date | undefined>(undefined);
   const [duration, setDuration] = useState(0);
-  const startTime = useRef<Date | null>(null);
   const stopWatching = useRef<(() => void) | null>(null);
   const [recordingError, setRecordingError] = useState<string | null>(null);
   const [permission, setPermission] = useState<Location.LocationPermissionResponse | null>(null);
   const [permissionPending, setPermissionPending] = useState(true);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const permissionBusy = useRef(false);
-  const isRecording = state === 'recording';
+  const isRecording = recording !== null;
   const canStart = permission?.granted === true && !permissionPending && !permissionError
-    && !saving && !pendingActivity;
+    && lookup === 'ready' && !recovery && !saving && !isRecording;
   const distance = useMemo(() => calculateTrackDistance(trackPoints), [trackPoints]);
   const elevationGain = useMemo(() => calculateElevationGain(trackPoints), [trackPoints]);
   const averageSpeed = calculateAverageSpeed(distance, duration);
 
-  const stopRecording = useCallback(() => {
+  useEffect(() => {
+    let current = true;
+    getRecordingSession().then((session) => {
+      if (!current) return;
+      setRecovery(session);
+      setLookup('ready');
+    }).catch(() => {
+      if (current) setLookup('failed');
+    });
+    return () => { current = false; };
+  }, [lookupAttempt]);
+
+  const interrupt = useCallback((message: string) => {
+    if (!active.current) return;
+    setRecovery(active.current);
+    active.current = null;
     stopWatching.current?.();
-    if (startTime.current) {
-      setDuration(calculateDuration(startTime.current, new Date()));
-      startTime.current = null;
-    }
-    setState('idle');
+    setRecording(null);
+    setRecordingError(message);
   }, []);
 
-  const persistActivity = async (activity: Omit<Activity, 'id'>) => {
-    if (saveBusy.current) return;
-    saveBusy.current = true;
-    setSaving(true);
-    setPendingActivity(activity);
-    setSaveMessage('Saving activity…');
-    try {
-      await saveCompletedActivity(activity);
-      setPendingActivity(null);
-      setSaveMessage('Activity saved on this device.');
-    } catch {
-      setSaveMessage('Could not save activity. Please retry before starting another activity.');
-    } finally {
-      saveBusy.current = false;
-      setSaving(false);
-    }
-  };
-
-  const finishRecording = () => {
-    const startedAt = startTime.current;
-    const ready = watcherReady.current;
-    const endTime = new Date();
-    stopRecording();
-    if (!startedAt || !ready) {
-      setSaveMessage('GPS was not ready. Activity was not saved.');
-      return;
-    }
-    const completedDuration = calculateDuration(startedAt, endTime);
-    const completedDistance = calculateTrackDistance(pointsRef.current);
-    const completedElevationGain = calculateElevationGain(pointsRef.current);
-    void persistActivity({
-      source: 'phone-gps',
-      sport,
-      startTime: startedAt,
-      endTime,
-      duration: completedDuration,
-      distance: completedDistance,
-      averageSpeed: calculateAverageSpeed(completedDistance, completedDuration),
-      trackPoints: pointsRef.current,
-      ...(completedElevationGain !== undefined ? { elevationGain: completedElevationGain } : {}),
-    });
-  };
-
-  const checkPermission = useCallback(async (request = false, start = false) => {
-    if (permissionBusy.current) return;
+  const checkPermission = useCallback((request = false) => {
+    if (permissionBusy.current) return Promise.resolve(false);
     permissionBusy.current = true;
-    setPermissionPending(true);
-    setPermissionError(null);
-    try {
-      const result = request
-        ? await Location.requestForegroundPermissionsAsync()
-        : await Location.getForegroundPermissionsAsync();
+    const permissionRequest = request
+      ? Location.requestForegroundPermissionsAsync()
+      : Location.getForegroundPermissionsAsync();
+    return permissionRequest.then((result) => {
       setPermission(result);
-      if (!result.granted) stopRecording();
-      else if (start) {
-        pointsRef.current = [];
-        watcherReady.current = false;
-        setTrackPoints([]);
-        setDuration(0);
-        startTime.current = new Date();
-        setRecordingError(null);
-        setSaveMessage(null);
-        setState('recording');
-      }
-    } catch {
+      setPermissionError(null);
+      if (!result.granted) interrupt('Recording interrupted: location permission was lost.');
+      return result.granted;
+    }).catch(() => {
       setPermission(null);
-      stopRecording();
       setPermissionError('Location permission is unavailable. Please try again.');
-    } finally {
+      interrupt('Recording interrupted: could not check location permission.');
+      return false;
+    }).finally(() => {
       permissionBusy.current = false;
       setPermissionPending(false);
-    }
-  }, [stopRecording]);
+    });
+  }, [interrupt]);
 
   useEffect(() => {
     void checkPermission();
@@ -150,72 +151,118 @@ export function useActivityRecorder() {
     return () => subscription.remove();
   }, [checkPermission]);
 
-  useEffect(() => {
-    if (!isRecording) return;
-    let active = true;
-    const timer = setInterval(() => {
-      if (active && startTime.current) {
-        setDuration(calculateDuration(startTime.current, new Date()));
+  const start = async () => {
+    if (!canStart || busy.current || active.current) return;
+    busy.current = true;
+    setSaving(true);
+    setRecordingError(null);
+    setSaveMessage(null);
+    try {
+      if (!await checkPermission()) return;
+      const session = await beginRecordingSession(sport, new Date());
+      writer.current = createPointWriter(session.id);
+      stoppedAt.current = undefined;
+      active.current = session;
+      setTrackPoints([]);
+      setDuration(0);
+      setRecording(session);
+    } catch {
+      setRecordingError('Could not start recording. Check device storage and try again.');
+      setLookup('loading');
+      setLookupAttempt((attempt) => attempt + 1);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  const resolveSession = async (session: RecordingSession, action: 'save' | 'discard') => {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    if (active.current) {
+      stoppedAt.current = new Date();
+      active.current = null;
+      stopWatching.current?.();
+      setRecording(null);
+    }
+    try {
+      if (action === 'discard') {
+        await writer.current?.settle();
+        await discardRecordingSession(session.id);
+      } else {
+        await writer.current?.flush();
+        await finishRecordingSession(session.id, stoppedAt.current);
       }
-    }, 1000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [isRecording]);
+      writer.current = null;
+      setTrackPoints([]);
+      stoppedAt.current = undefined;
+      setRecovery(null);
+      setRecordingError(null);
+      setSaveMessage(action === 'discard' ? 'Recording discarded.' : 'Activity saved on this device.');
+    } catch {
+      setRecovery(session);
+      setRecordingError('Could not update the recording. Check device storage and try again.');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
-    if (!isRecording) return;
+    if (!recording) return;
+    const timer = setInterval(() => setDuration(calculateDuration(recording.startTime, new Date())), 1000);
+    return () => clearInterval(timer);
+  }, [recording]);
 
-    let active = true;
+  useEffect(() => {
+    const buffer = writer.current;
+    if (!recording || !buffer) return;
+    let watching = true;
+    let track: RecordingPoint[] = [];
     let subscription: Location.LocationSubscription | undefined;
-
     const cleanup = () => {
-      active = false;
-      watcherReady.current = false;
+      watching = false;
       subscription?.remove();
       subscription = undefined;
       if (stopWatching.current === cleanup) stopWatching.current = null;
     };
     stopWatching.current = cleanup;
-    const handleError = () => {
-      if (!active) return;
-      cleanup();
-      setRecordingError('GPS recording stopped. Check location services and try again.');
-      stopRecording();
+    const gpsError = (reason: unknown) => {
+      if (!watching) return;
+      const detail = reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : '';
+      interrupt(`GPS recording stopped. ${detail || 'Check location services.'}`);
     };
 
-    const startWatching = async () => {
-      try {
-        const watcher = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 1 },
-          (location) => {
-            if (!active) return;
-            const point: GpsTrackPoint = {
-              latitude: location.coords.latitude,
-              longitude: location.coords.longitude,
-              timestamp: new Date(location.timestamp),
-              ...(location.coords.altitude != null ? { elevation: location.coords.altitude } : {}),
-            };
-            pointsRef.current = [...pointsRef.current, point];
-            setTrackPoints(pointsRef.current);
-          },
-          handleError,
-        );
-        // Stop may happen before the asynchronous watcher setup finishes.
-        if (!active) watcher.remove();
-        else {
-          subscription = watcher;
-          watcherReady.current = true;
+    void Location.watchPositionAsync(
+      { accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 1 },
+      (location) => {
+        if (!watching || active.current !== recording) return;
+        const point: RecordingPoint = {
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude,
+          timestamp: new Date(location.timestamp),
+          elevation: location.coords.altitude ?? undefined,
+        };
+        const next = insertFix(track, point);
+        if (next === track) return;
+        track = next;
+        setTrackPoints(track);
+        buffer.pending.push(point);
+        void buffer.flush().catch(() => {
+          if (watching) interrupt('Recording interrupted: could not store GPS points. Check device storage.');
+        });
+        if (buffer.pending.length >= MAX_PENDING_FIXES) {
+          interrupt('Recording interrupted: device storage could not keep up with GPS.');
         }
-      } catch {
-        handleError();
-      }
-    };
-
-    void startWatching();
+      },
+      gpsError,
+    ).then((watcher) => {
+      if (watching) subscription = watcher;
+      else watcher.remove();
+    }).catch(gpsError);
     return cleanup;
-  }, [isRecording, stopRecording]);
+  }, [recording, interrupt]);
 
   const permissionStatus: PermissionStatus = permissionPending
     ? 'checking'
@@ -231,21 +278,24 @@ export function useActivityRecorder() {
     sport,
     /** Ignored while recording: the sport is locked for the activity. */
     selectSport: (next: Sport) => {
-      if (!isRecording) setSport(next);
+      if (!isRecording && !busy.current) setSport(next);
     },
     isRecording,
     canStart,
-    start: () => {
-      if (canStart) void checkPermission(false, true);
+    start,
+    stop: () => {
+      if (active.current) void resolveSession(active.current, 'save');
     },
-    stop: finishRecording,
     permission: {
       status: permissionStatus,
       granted: permission?.granted === true,
       canRequest: !permissionPending && permission?.canAskAgain !== false,
       error: permissionError,
     } satisfies RecorderPermission,
-    requestPermission: () => void checkPermission(true),
+    requestPermission: () => {
+      setPermissionPending(true);
+      void checkPermission(true);
+    },
     trackPoints,
     /** True once points arrive from the GPS watcher during a recording. */
     hasGpsFix: trackPoints.length > 0,
@@ -255,10 +305,11 @@ export function useActivityRecorder() {
     elevationGain,
     saving,
     saveMessage,
-    canRetrySave: pendingActivity !== null && !saving,
-    retrySave: () => {
-      if (pendingActivity) void persistActivity(pendingActivity);
-    },
+    recovery,
+    savePartial: () => { if (recovery) void resolveSession(recovery, 'save'); },
+    discard: () => { if (recovery) void resolveSession(recovery, 'discard'); },
+    lookupFailed: lookup === 'failed',
+    retryLookup: () => setLookupAttempt((attempt) => attempt + 1),
     recordingError,
   };
 }
