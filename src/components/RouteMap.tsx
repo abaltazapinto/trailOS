@@ -74,17 +74,23 @@ export default function RouteMap({
       },
     }
   ), [track]);
-  const markers = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => ({
-    type: 'FeatureCollection',
-    features: track.length > 0 ? [track[0], track[track.length - 1].latitude === track[0].latitude
-      && track[track.length - 1].longitude === track[0].longitude ? null : track[track.length - 1]]
-      .filter((point): point is GpsTrackPoint => point !== null)
-      .map((point, index) => ({
-    type: 'Feature' as const,
-    properties: { label: index === 0 ? 'S' : 'F' },
-    geometry: { type: 'Point' as const, coordinates: [point.longitude, point.latitude] },
-      })) : [],
-  }), [track]);
+  const markers = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point> | null>(() => {
+    if (!showRouteMarkers || track.length === 0) return null;
+    const start = track[0];
+    const finish = track[track.length - 1];
+    const samePosition = start.latitude === finish.latitude && start.longitude === finish.longitude;
+    const endpoints = samePosition ? [{ point: start, label: 'S/F' }] : [
+      { point: start, label: 'S' }, { point: finish, label: 'F' },
+    ];
+    return {
+      type: 'FeatureCollection',
+      features: endpoints.map(({ point, label }) => ({
+        type: 'Feature',
+        properties: { label },
+        geometry: { type: 'Point', coordinates: [point.longitude, point.latitude] },
+      })),
+    };
+  }, [showRouteMarkers, track]);
   const initialViewState = useMemo(
     () => (fitRoute ? routeViewState(track) : RECORDER_VIEW_STATE),
     [fitRoute, track],
@@ -118,11 +124,16 @@ export default function RouteMap({
           />
         </GeoJSONSource>
       )}
-      {showRouteMarkers && track.length > 0 && (
+      {markers && (
         <GeoJSONSource id="route-markers" data={markers}>
           <Layer id="route-marker-dots" type="circle" paint={{
-            'circle-color': colors.accent, 'circle-radius': 8, 'circle-stroke-color': colors.bg, 'circle-stroke-width': 2,
+            'circle-color': ['match', ['get', 'label'], 'F', colors.warning, colors.accent],
+            'circle-radius': 14, 'circle-stroke-color': colors.bg, 'circle-stroke-width': 2,
           }} />
+          <Layer id="route-marker-labels" type="symbol" layout={{
+            'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 14,
+            'text-allow-overlap': true, 'text-ignore-placement': true,
+          }} paint={{ 'text-color': colors.bg }} />
         </GeoJSONSource>
       )}
     </Map>

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { Text, View } from 'react-native';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 
+import RouteMap from '../../../components/RouteMap';
 import type { Activity } from '../../../domain/activity';
 import { getActivity } from '../../../storage/activities';
 import ActivityDetailScreen from '../ActivityDetailScreen';
@@ -18,14 +19,7 @@ jest.mock('react-native-safe-area-context', () => {
     useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
   };
 });
-jest.mock('../../../components/RouteMap', () => {
-  const MockText = jest.requireActual<typeof import('react-native')>('react-native').Text;
-  return function MockRouteMap(props: {
-    track: Activity['trackPoints']; fitRoute?: boolean; showRouteMarkers?: boolean;
-  }) {
-    return <MockText testID="route">{JSON.stringify({ track: props.track, fitRoute: props.fitRoute, markers: props.showRouteMarkers })}</MockText>;
-  };
-});
+jest.mock('../../../components/RouteMap', () => () => null);
 
 const fetchActivity = jest.mocked(getActivity);
 const stamp = new Date('2026-10-01T10:00:00Z');
@@ -49,10 +43,13 @@ beforeEach(() => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'phone' });
 });
 
-test('history items navigate by persisted ID and detail loads only the selected activity', async () => {
+test('detail loads the selected activity and passes its ordered track to the map', async () => {
   await renderActivity(base);
   expect(fetchActivity).toHaveBeenCalledWith('phone');
-  expect(screen.root.findByProps({ testID: 'route' }).props.children).toContain('"fitRoute":true');
+  const { track, fitRoute, showRouteMarkers } = screen.root.findByType(RouteMap).props;
+  expect(track).toEqual([point, { ...point, longitude: -8.61 }]);
+  expect(fitRoute).toBe(true);
+  expect(showRouteMarkers).toBe(true);
   expect(screen.root.findAllByType(Text).some((text) => text.props.children === 'Back to History')).toBe(true);
   await act(async () => screen.unmount());
   await renderActivity(null);

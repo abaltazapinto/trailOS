@@ -34,7 +34,7 @@ const spokenUnits: Record<MetricUnit, string> = {
   m: 'meters',
 };
 
-function metricMeaning(label: string, value: string, unit: MetricUnit): string {
+export function metricMeaning(label: string, value: string, unit: MetricUnit): string {
   if (value === '--') return `${label}, unavailable, ${spokenUnits[unit]}`;
   if (unit === 'h:m:s') {
     const parts = value.split(':').map(Number);
