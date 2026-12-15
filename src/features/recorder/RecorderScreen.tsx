@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import RouteMap from '../../components/RouteMap';
 import {
   formatDistance,
   formatDuration,
@@ -15,6 +14,7 @@ import {
 import Metric from '../../ui/Metric';
 import { colors, radius, spacing, typography } from '../../ui/theme';
 import RecorderControls from './RecorderControls';
+import RecorderMap from './RecorderMap';
 import SportPicker from './SportPicker';
 import { type RecorderPermission, useActivityRecorder } from './useActivityRecorder';
 
@@ -83,7 +83,7 @@ export default function RecorderScreen() {
         )}
       </View>
 
-      {isRecording ? (
+      {isRecording && (
         <>
           <Metric
             variant="hero"
@@ -94,25 +94,10 @@ export default function RecorderScreen() {
             <View style={styles.cell}><Metric label="Distance" {...formatDistance(recorder.distance)} /></View>
             <View style={styles.cell}><Metric label="Time" {...formatDuration(recorder.duration)} /></View>
           </View>
-          <View style={styles.map}>
-            <RouteMap track={recorder.trackPoints} showUserLocation followUser style={StyleSheet.absoluteFill} />
-          </View>
-          <View style={styles.row}>
-            <View style={styles.cell}>
-              {/* Phone recordings have no heart-rate source. */}
-              <Metric variant="secondary" color="heartRate" label="Heart rate" {...formatHeartRate(undefined)} />
-            </View>
-            <View style={styles.cell}>
-              <Metric
-                variant="secondary"
-                color="elevation"
-                label="Elevation gain"
-                {...formatElevation(recorder.elevationGain)}
-              />
-            </View>
-          </View>
         </>
-      ) : recorder.recovery || recorder.lookupFailed ? (
+      )}
+
+      {recorder.recovery || recorder.lookupFailed ? (
         <View style={styles.recovery}>
           <Text accessibilityRole="header" style={styles.permissionTitle}>
             {recorder.recovery ? 'Interrupted recording' : 'Could not check for a recording'}
@@ -137,14 +122,32 @@ export default function RecorderScreen() {
           )}
         </View>
       ) : (
-        <>
-          <View style={styles.map}>
-            {permission.granted ? (
-              <RouteMap track={NO_TRACK} showUserLocation followUser style={StyleSheet.absoluteFill} />
-            ) : (
-              <PermissionPanel permission={permission} onRequest={recorder.requestPermission} />
-            )}
+        <View style={styles.map}>
+          {permission.granted ? (
+            <RecorderMap track={isRecording ? recorder.trackPoints : NO_TRACK} />
+          ) : (
+            <PermissionPanel permission={permission} onRequest={recorder.requestPermission} />
+          )}
+        </View>
+      )}
+
+      {isRecording ? (
+        <View style={styles.row}>
+          <View style={styles.cell}>
+            {/* Phone recordings have no heart-rate source. */}
+            <Metric variant="secondary" color="heartRate" label="Heart rate" {...formatHeartRate(undefined)} />
           </View>
+          <View style={styles.cell}>
+            <Metric
+              variant="secondary"
+              color="elevation"
+              label="Elevation gain"
+              {...formatElevation(recorder.elevationGain)}
+            />
+          </View>
+        </View>
+      ) : !recorder.recovery && !recorder.lookupFailed && (
+        <>
           <View style={styles.status}>
             <View style={[styles.dot, recorder.canStart && styles.readyDot]} />
             <Text accessibilityLiveRegion="polite" style={styles.statusText}>

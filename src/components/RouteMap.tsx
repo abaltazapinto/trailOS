@@ -1,7 +1,7 @@
 import {
   Camera, GeoJSONSource, type InitialViewState, Layer, type LngLatBounds, Map, NativeUserLocation,
 } from '@maplibre/maplibre-react-native';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { GpsTrackPoint } from '../domain/activity';
@@ -53,8 +53,9 @@ interface RouteMapProps {
   track: readonly GpsTrackPoint[];
   /** Shows the device position puck. Requires granted location permission. */
   showUserLocation: boolean;
-  /** Keeps the camera centred on the device position and disables panning. */
+  /** Keeps the camera centred on the device position until manual exploration. */
   followUser: boolean;
+  onMapGesture?: () => void;
   fitRoute?: boolean;
   showRouteMarkers?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -62,8 +63,9 @@ interface RouteMapProps {
 
 /** Dark outdoor map with an optional route line and the user's position. */
 export default function RouteMap({
-  track, showUserLocation, followUser, fitRoute = false, showRouteMarkers = false, style,
+  track, showUserLocation, followUser, onMapGesture, fitRoute = false, showRouteMarkers = false, style,
 }: RouteMapProps) {
+  const touchingMap = useRef(false);
   const route = useMemo<GeoJSON.Feature<GeoJSON.LineString> | null>(() => (
     track.length < 2 ? null : {
       type: 'Feature',
@@ -105,7 +107,16 @@ export default function RouteMap({
       compass={false}
       scaleBar={false}
       tintColor={colors.accent}
-      dragPan={!followUser}
+      dragPan
+      touchZoom
+      onTouchStart={onMapGesture && (() => { touchingMap.current = true; })}
+      onTouchEnd={onMapGesture && ((event) => { touchingMap.current = event.nativeEvent.touches.length > 0; })}
+      onTouchCancel={onMapGesture && (() => { touchingMap.current = false; })}
+      onRegionWillChange={onMapGesture && ((event) => {
+        // Android can mark camera animations as userInteraction too. Observe touches
+        // without taking the responder away from MapLibre's pan and pinch gestures.
+        if (touchingMap.current && event.nativeEvent.userInteraction) onMapGesture();
+      })}
       touchRotate={false}
       touchPitch={false}
     >
