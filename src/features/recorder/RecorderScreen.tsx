@@ -16,6 +16,7 @@ import { colors, radius, spacing, typography } from '../../ui/theme';
 import RecorderControls from './RecorderControls';
 import RecorderMap from './RecorderMap';
 import SportPicker from './SportPicker';
+import { supportsBackgroundRecording } from './backgroundLocation';
 import { type BackgroundAccess, type RecorderPermission, useActivityRecorder } from './useActivityRecorder';
 
 const NO_TRACK = [] as const;
@@ -167,7 +168,7 @@ export default function RecorderScreen() {
               {statusMessage(permission, recorder.canStart)}
             </Text>
           </View>
-          {permission.granted && (
+          {permission.granted && supportsBackgroundRecording() && (
             <BackgroundAccessHint access={recorder.backgroundAccess} onRequest={explainBackgroundAccess} />
           )}
           <SportPicker value={sport} onChange={recorder.selectSport} disabled={isRecording} />
@@ -199,7 +200,11 @@ function PermissionPanel({ permission, onRequest }: { permission: RecorderPermis
   return (
     <View style={styles.permission}>
       <Text style={styles.permissionTitle}>Location needed</Text>
-      <Text style={styles.message}>trailOS uses GPS to record your route, also while the screen is locked. A notification shows while recording.</Text>
+      <Text style={styles.message}>
+        {supportsBackgroundRecording()
+          ? 'trailOS uses GPS to record your route, also while the screen is locked. A notification shows while recording.'
+          : 'trailOS uses GPS while the app is open to record your route.'}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !permission.canRequest }}
@@ -213,6 +218,7 @@ function PermissionPanel({ permission, onRequest }: { permission: RecorderPermis
   );
 }
 
+/** Android only: screen-locked recording relies on the location foreground service. */
 function BackgroundAccessHint({ access, onRequest }: { access: BackgroundAccess; onRequest: () => void }) {
   if (access === 'granted') {
     return <Text style={styles.message}>Screen-locked recording: location allowed all the time.</Text>;

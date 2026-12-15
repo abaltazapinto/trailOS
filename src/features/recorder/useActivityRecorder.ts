@@ -16,6 +16,7 @@ import {
 import {
   abandonLocationTask, clearLocationTaskBuffer, flushLocationTask, isLocationTaskRunning,
   resumeLocationTask, startLocationTask, stopLocationTask, subscribeToLocationTask,
+  supportsBackgroundRecording, takeLocationTaskInterruption,
 } from './backgroundLocation';
 
 /** Foreground location permission, reduced to what the Recorder UI needs. */
@@ -39,6 +40,7 @@ export interface RecorderPermission {
 
 const STORAGE_TIMEOUT_MS = 15_000;
 
+/** For reads only: a timeout does not cancel the underlying operation. */
 function withStorageTimeout<T>(operation: Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Device storage operation timed out.')), STORAGE_TIMEOUT_MS);
@@ -67,7 +69,7 @@ export function mergeFixes(track: RecordingPoint[], points: readonly RecordingPo
 
 /** Asks for the Android 13+ notification permission that makes the recording notification visible. */
 async function requestNotificationPermission(): Promise<boolean> {
-  if (Platform.OS !== 'android' || Number(Platform.Version) < 33) return true;
+  if (Platform.OS !== 'android' || !(Number(Platform.Version) >= 33)) return true;
   try {
     const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
     if (await PermissionsAndroid.check(permission)) return true;
@@ -77,7 +79,7 @@ async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
-/** "Allow all the time" location access: optional, Android may keep the service alive without it. */
+/** Android "Allow all the time" location access: optional, the foreground service works without it. */
 export type BackgroundAccess = 'checking' | 'granted' | 'not-granted' | 'blocked' | 'unavailable';
 
 export function useActivityRecorder() {
@@ -114,7 +116,9 @@ export function useActivityRecorder() {
     active.current = null;
     setRecording(null);
     setRecordingError(message);
-    void abandonLocationTask();
+    void abandonLocationTask().catch(() => {
+      setRecordingError(`${message} GPS could not be stopped yet: choose Save or Discard to retry.`);
+    });
   }, []);
 
   const checkPermission = useCallback((request = false) => {
@@ -140,12 +144,16 @@ export function useActivityRecorder() {
     return check;
   }, [interrupt]);
 
-  const checkBackground = useCallback((request = false) => (request
-    ? Location.requestBackgroundPermissionsAsync()
-    : Location.getBackgroundPermissionsAsync()).then(
-    (result) => setBackground(result.granted ? 'granted' : result.canAskAgain ? 'not-granted' : 'blocked'),
-    () => setBackground('unavailable'),
-  ), []);
+  const checkBackground = useCallback((request = false) => {
+    // Background access only matters for the Android foreground service.
+    if (!supportsBackgroundRecording()) return Promise.resolve().then(() => setBackground('unavailable'));
+    return (request
+      ? Location.requestBackgroundPermissionsAsync()
+      : Location.getBackgroundPermissionsAsync()).then(
+      (result) => setBackground(result.granted ? 'granted' : result.canAskAgain ? 'not-granted' : 'blocked'),
+      () => setBackground('unavailable'),
+    );
+  }, []);
 
   // A session found on launch either still has its service running (resume) or was interrupted.
   useEffect(() => {
@@ -155,7 +163,19 @@ export function useActivityRecorder() {
       const running = await isLocationTaskRunning();
       if (!current) return;
       if (session && running && !active.current) {
-        if (!resumeLocationTask(session)) {
+        // After a cold start the service is registered again instead of assumed healthy.
+        let attached: boolean;
+        try {
+          attached = await resumeLocationTask(session);
+        } catch {
+          if (!current) return;
+          setRecovery(session);
+          setRecordingError('Recording interrupted: GPS collection could not be resumed. Recorded points are kept.');
+          setLookup('ready');
+          return;
+        }
+        if (!current) return;
+        if (!attached) {
           setNotice('trailOS restarted during this recording. GPS points may be missing for the time it was closed.');
         }
         active.current = session;
@@ -169,6 +189,9 @@ export function useActivityRecorder() {
         if (running && !active.current) await abandonLocationTask();
         if (!current) return;
         setRecovery(session);
+        // A task or storage failure that happened while the Recorder was closed.
+        const reason = takeLocationTaskInterruption();
+        if (session && reason) setRecordingError(reason);
       }
       setLookup('ready');
     })().catch(() => {
@@ -244,16 +267,22 @@ export function useActivityRecorder() {
       active.current = null;
       setRecording(null);
     }
+    // No timeout here: it would not cancel the SQLite transaction, and releasing `busy` early
+    // would let Discard race a finalization that still commits. Save and Discard stay serialized.
+    const slow = setTimeout(() => setSaveMessage('Still saving on this device…'), STORAGE_TIMEOUT_MS);
+    let stage: 'stop' | 'storage' = 'stop';
     try {
       if (action === 'discard') {
-        await withStorageTimeout(abandonLocationTask());
+        await abandonLocationTask();
+        stage = 'storage';
         clearLocationTaskBuffer(session.id);
-        await withStorageTimeout(discardRecordingSession(session.id));
+        await discardRecordingSession(session.id);
       } else {
-        // Collection ends, and every delivered fix is stored, before the activity is created.
-        await withStorageTimeout(stoppedAt.current ? stopLocationTask(stoppedAt.current) : abandonLocationTask());
-        await withStorageTimeout(flushLocationTask(session.id));
-        await withStorageTimeout(finishRecordingSession(session.id, stoppedAt.current));
+        // Collection is confirmed stopped, and every delivered fix stored, before the activity is created.
+        await (stoppedAt.current ? stopLocationTask(stoppedAt.current) : abandonLocationTask());
+        stage = 'storage';
+        await flushLocationTask(session.id);
+        await finishRecordingSession(session.id, stoppedAt.current);
       }
       setTrackPoints([]);
       stoppedAt.current = undefined;
@@ -263,8 +292,12 @@ export function useActivityRecorder() {
       setSaveMessage(action === 'discard' ? 'Recording discarded.' : 'Activity saved on this device.');
     } catch {
       setRecovery(session);
-      setRecordingError('Could not update the recording. Check device storage and try again.');
+      setSaveMessage(null);
+      setRecordingError(stage === 'stop'
+        ? 'Could not stop GPS recording. Your points are kept; try again.'
+        : 'Could not update the recording. Check device storage and try again.');
     } finally {
+      clearTimeout(slow);
       busy.current = false;
       setSaving(false);
     }
@@ -299,7 +332,7 @@ export function useActivityRecorder() {
       void withStorageTimeout(getRecordingPoints(recording.id)).then(merge, () => undefined);
     };
     const verify = async () => {
-      const running = await isLocationTaskRunning();
+      const running = await isLocationTaskRunning().catch(() => true);
       if (!running && current && active.current === recording) {
         interrupt('Recording interrupted: Android stopped GPS collection. Recorded points are kept.');
       }

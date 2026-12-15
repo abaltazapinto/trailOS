@@ -1,8 +1,12 @@
 # Background GPS recording (Android)
 
-trailOS records phone GPS activities with `expo-location` background location updates and
-`expo-task-manager` (Expo SDK 57). Native configuration changed, so this needs a **new native build**
-(EAS Preview APK or development build); it does not work in Expo Go.
+On **Android**, trailOS records phone GPS activities with `expo-location` background location
+updates and `expo-task-manager` (Expo SDK 57). Native configuration changed, so this needs a **new
+native build** (EAS Preview APK or development build); it does not work in Expo Go.
+
+Screen-locked recording is **Android only** (#12). On other platforms the Recorder keeps the previous
+foreground-only behaviour: fixes come from `watchPositionAsync` while trailOS is open and go through
+the same storage pipeline. Those platforms show no screen-locked or "Allow all the time" messaging.
 
 ## How it works
 
@@ -13,15 +17,24 @@ trailOS records phone GPS activities with `expo-location` background location up
   even when Android starts JavaScript without the Recorder screen.
 - Each batch of fixes is written straight to the existing `recording_points` table of the active
   `recording_sessions` row (#11). Writes are serialized and idempotent: a replayed fix is stored once.
-  Fixes older than the session start (cached last-known location) are ignored.
+  Fixes timestamped before the session start (e.g. a cached last-known location) are rejected.
+  Fixes are not deferred natively: Android delivers each one, so none is held back in a native buffer
+  that would be lost when updates stop.
 - The Recorder never writes points. It mirrors fixes the task stored, and reloads them from SQLite when
   it reopens or returns to the foreground.
-- **Stop** ends location updates and the service. It waits briefly for batches Android had already
-  scheduled, writes them (fixes up to the stop time only), and only then converts the session to an
-  activity. If storage fails, the fixes stay buffered and the session is offered as an interrupted
-  recording, so it can be saved later.
-- Reopening trailOS while the service is still running resumes the same recording without starting a
-  second task. A service still registered without a session is stopped.
+- **Stop** ends location updates and confirms the service is no longer registered. If that cannot be
+  confirmed, nothing is finalized: collection continues, and Stop can be retried from the interrupted
+  recording. After a confirmed stop, batches Android had already scheduled are still accepted for a
+  grace period **measured from Stop** (at least 1.5 s, longer while batches keep arriving, at most 5 s),
+  keeping only fixes up to the stop time. Every accepted fix is stored before the activity is created.
+- **Save and Discard are serialized.** Finalizing is not cut short by a timeout (a timeout would not
+  cancel the SQLite transaction), so Discard cannot race a save that still commits. After 15 s the
+  Recorder shows "Still saving on this device…".
+- Reopening trailOS in the same process resumes the recording without registering the task again.
+  After a process restart, a still-registered service is **registered again** (restarting the
+  foreground service) instead of being assumed healthy, and the Recorder says points may be missing.
+  If that fails, the session becomes an interrupted recording. A service registered without a session
+  is stopped.
 
 ## Permissions
 
@@ -41,6 +54,12 @@ for the user.
 - Location permission revoked, the task reporting an error, storage failing, or Android stopping the
   service: the recording is interrupted and shown as an **Interrupted recording**. Stored points are
   kept and can be saved as a partial activity or discarded. The app does not pretend recording continues.
+- A task error or storage failure **while the Recorder is closed** stops the service in the task
+  itself, so the notification does not keep claiming a recording. The next launch opens the session as
+  an interrupted recording and, if the process is still the same, shows the reason.
+- Storage writes are retried three times. Fixes that still could not be written are kept **in memory
+  only** and written before the partial activity is saved. They are lost if Android ends the trailOS
+  process first; every fix that reached SQLite is always kept.
 - Location services off: Start is refused with an explanation.
 - The service cannot start (e.g. the app is not in the foreground): the empty session is removed and
   an error is shown.

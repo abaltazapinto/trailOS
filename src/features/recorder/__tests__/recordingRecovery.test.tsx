@@ -1,11 +1,11 @@
 import { act, createRef, useImperativeHandle } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
 import * as storage from '../../../storage/recordingSessions';
-import { LOCATION_TASK } from '../backgroundLocation';
+import { clearLocationTaskBuffer, LOCATION_TASK, takeLocationTaskInterruption } from '../backgroundLocation';
 import { useActivityRecorder } from '../useActivityRecorder';
 
 jest.mock('expo-location', () => ({
@@ -18,6 +18,7 @@ jest.mock('expo-location', () => ({
   startLocationUpdatesAsync: jest.fn(),
   stopLocationUpdatesAsync: jest.fn(),
   hasStartedLocationUpdatesAsync: jest.fn(),
+  watchPositionAsync: jest.fn(),
 }));
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('../../../storage/recordingSessions', () => ({
@@ -29,10 +30,11 @@ const location = jest.mocked(Location);
 const store = jest.mocked(storage);
 // The task is defined once, when the module is first evaluated (as at app launch).
 const [[taskName, executor]] = jest.mocked(TaskManager.defineTask).mock.calls;
-const session: storage.RecordingSession = { id: 'phone', startTime: new Date(), sport: 'hiking' };
+const session: storage.RecordingSession = { id: 'phone', startTime: new Date('2026-12-15T10:00:00Z'), sport: 'hiking' };
 const granted = { status: 'granted', granted: true, expires: 'never', canAskAgain: true } as const;
 const recorder = createRef<ReturnType<typeof useActivityRecorder>>();
-let screen: ReactTestRenderer;
+const platform = Platform as { OS: string };
+let screen: ReactTestRenderer | undefined;
 let serviceRunning = false;
 
 function Recorder() {
@@ -43,9 +45,17 @@ function Recorder() {
 async function mount() {
   await act(async () => { screen = create(<Recorder />); });
 }
+async function unmount() {
+  await act(async () => screen?.unmount());
+  screen = undefined;
+}
 async function start() {
   await mount();
   await act(async () => { await recorder.current!.start(); });
+}
+/** Lets timers (retries, the Stop grace period) and the promises behind them run. */
+async function wait(ms: number) {
+  await act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 }
 const sample: Location.LocationObject = {
   timestamp: session.startTime.getTime() + 1000,
@@ -53,14 +63,18 @@ const sample: Location.LocationObject = {
 };
 const at = (offset: number, longitude = -8.6): Location.LocationObject =>
   ({ ...sample, timestamp: sample.timestamp + offset, coords: { ...sample.coords, longitude } });
-/** Android delivering a batch to the task, possibly with the Recorder in the background. */
+/** Android delivering a batch to the task, possibly with the Recorder in the background or closed. */
 function deliver(...locations: Location.LocationObject[]) {
   return executor({ data: { locations }, error: null, executionInfo: { eventId: '1', taskName, appState: 'background' } });
 }
-const stored = (location: Location.LocationObject): storage.RecordingPoint => ({
-  latitude: location.coords.latitude, longitude: location.coords.longitude,
-  elevation: location.coords.altitude ?? undefined, timestamp: new Date(location.timestamp),
+function failTask(message: string) {
+  return executor({ data: {}, error: { code: 1, message }, executionInfo: { eventId: '2', taskName, appState: 'background' } });
+}
+const stored = (fix: Location.LocationObject): storage.RecordingPoint => ({
+  latitude: fix.coords.latitude, longitude: fix.coords.longitude,
+  elevation: fix.coords.altitude ?? undefined, timestamp: new Date(fix.timestamp),
 });
+const storedPoints = () => store.appendRecordingPoints.mock.calls.flatMap(([, batch]) => batch);
 function appState() {
   const events = jest.spyOn(AppState, 'addEventListener');
   return async (state: 'active' | 'background') => {
@@ -71,7 +85,10 @@ function appState() {
 beforeEach(() => {
   jest.useFakeTimers({ now: session.startTime.getTime() + 60_000 });
   jest.clearAllMocks();
+  platform.OS = 'android';
   serviceRunning = false;
+  takeLocationTaskInterruption();
+  clearLocationTaskBuffer(session.id);
   location.getForegroundPermissionsAsync.mockResolvedValue(granted as Location.LocationPermissionResponse);
   location.getBackgroundPermissionsAsync.mockResolvedValue(
     { ...granted, status: 'denied', granted: false } as Location.LocationPermissionResponse);
@@ -87,9 +104,10 @@ beforeEach(() => {
   store.discardRecordingSession.mockResolvedValue(undefined);
 });
 afterEach(async () => {
-  await act(async () => screen.unmount());
+  await unmount();
   jest.restoreAllMocks();
   jest.useRealTimers();
+  platform.OS = 'ios';
 });
 
 test('Start registers one foreground-service location task and no foreground watcher', async () => {
@@ -102,7 +120,9 @@ test('Start registers one foreground-service location task and no foreground wat
     accuracy: Location.Accuracy.High,
     foregroundService: { notificationTitle: expect.any(String), notificationBody: expect.any(String), killServiceOnDestroy: false },
   });
-  expect(recorder.current!.isRecording).toBe(true);
+  // Fixes held back natively would be lost when updates stop.
+  expect(options).not.toHaveProperty('deferredUpdatesInterval');
+  expect(location.watchPositionAsync).not.toHaveBeenCalled();
   await act(async () => { await recorder.current!.start(); });
   expect(location.startLocationUpdatesAsync).toHaveBeenCalledTimes(1);
 });
@@ -123,7 +143,7 @@ test('fixes delivered while backgrounded are stored directly and mirrored in the
   expect(recorder.current!.distance).toBeGreaterThan(0);
 });
 
-test('Stop ends the service, writes an in-flight batch once and finalizes after it', async () => {
+test('Stop ends the service, writes an in-flight batch once and finalizes only after it', async () => {
   let complete!: () => void;
   store.appendRecordingPoints.mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }));
   await start();
@@ -132,15 +152,15 @@ test('Stop ends the service, writes an in-flight batch once and finalizes after 
     firstBatch = deliver(at(0));
     recorder.current!.stop();
     recorder.current!.stop();
-    await jest.advanceTimersByTimeAsync(5000);
   });
+  await wait(6000);
   expect(location.stopLocationUpdatesAsync).toHaveBeenCalledTimes(1);
   expect(store.finishRecordingSession).not.toHaveBeenCalled();
   await act(async () => {
     complete();
     await firstBatch;
-    await jest.advanceTimersByTimeAsync(0);
   });
+  await wait(0);
   await act(async () => { await deliver(at(9000)); }); // After Stop: not part of the activity.
   expect(store.appendRecordingPoints).toHaveBeenCalledTimes(1);
   expect(store.finishRecordingSession).toHaveBeenCalledTimes(1);
@@ -150,31 +170,69 @@ test('Stop ends the service, writes an in-flight batch once and finalizes after 
   expect(serviceRunning).toBe(false);
 });
 
-test('a batch Android scheduled before Stop is still written, later fixes are not', async () => {
+test('the Stop grace period is measured from Stop, so a late batch is kept even after a quiet spell', async () => {
   await start();
   await act(async () => { await deliver(at(0)); });
-  await act(async () => {
-    recorder.current!.stop();
-    await jest.advanceTimersByTimeAsync(200);
-    await deliver(at(1000), at(120_000)); // Job delivered during the stop grace period.
-    await jest.advanceTimersByTimeAsync(5000);
-  });
-  expect(store.appendRecordingPoints.mock.calls.flatMap(([, batch]) => batch)).toEqual([stored(at(0)), stored(at(1000))]);
+  await wait(10_000); // No delivery for 10 s before Stop: the last delivery is stale.
+  await act(async () => { recorder.current!.stop(); });
+  await wait(1000);
+  expect(store.finishRecordingSession).not.toHaveBeenCalled();
+  // A job Android scheduled before Stop: fixes up to the stop time are kept, later ones are not.
+  await act(async () => { await deliver(at(5000), at(600_000)); });
+  await wait(6000);
+  expect(storedPoints()).toEqual([stored(at(0)), stored(at(5000))]);
+  expect(store.finishRecordingSession).toHaveBeenCalledTimes(1);
+  await act(async () => { await deliver(at(6000)); }); // After the grace period.
+  expect(storedPoints()).toHaveLength(2);
+});
+
+test('the Stop grace period is bounded while batches keep arriving', async () => {
+  await start();
+  await act(async () => { recorder.current!.stop(); });
+  for (let i = 0; i < 10; i++) {
+    await act(async () => { await deliver(at(i * 100)); });
+    await wait(500);
+  }
   expect(store.finishRecordingSession).toHaveBeenCalledTimes(1);
 });
 
-test('a task error preserves fixes, stops the service and offers a partial save', async () => {
+test('if the service cannot be confirmed stopped, Stop does not finalize and can be retried', async () => {
+  location.stopLocationUpdatesAsync.mockRejectedValueOnce(new Error('service busy'));
   await start();
   await act(async () => { await deliver(at(0)); });
-  await act(async () => {
-    await executor({ data: {}, error: { code: 1, message: 'GPS unavailable' }, executionInfo: { eventId: '2', taskName, appState: 'active' } });
-  });
+  await act(async () => { recorder.current!.stop(); });
+  await wait(6000);
+  expect(serviceRunning).toBe(true);
+  expect(store.finishRecordingSession).not.toHaveBeenCalled();
+  expect(recorder.current!.recovery).toEqual(session);
+  expect(recorder.current!.recordingError).toContain('Could not stop GPS');
+  // Still registered, so fixes up to the stop time are still stored rather than dropped.
+  await act(async () => { await deliver(at(2000)); });
+  expect(storedPoints()).toEqual([stored(at(0)), stored(at(2000))]);
+
+  await act(async () => { void recorder.current!.savePartial(); });
+  await wait(6000);
+  expect(serviceRunning).toBe(false);
+  expect(store.finishRecordingSession).toHaveBeenCalledTimes(1);
+  expect(recorder.current!.recovery).toBeNull();
+});
+
+test('a task error keeps stored fixes, stops the service and saves them as a partial activity', async () => {
+  await start();
+  await act(async () => { await deliver(at(0)); });
+  expect(storedPoints()).toEqual([stored(at(0))]);
+  await act(async () => { await failTask('GPS unavailable'); });
   expect(recorder.current!.recordingError).toContain('GPS unavailable');
   expect(recorder.current!.recovery).toEqual(session);
   expect(recorder.current!.canStart).toBe(false);
   expect(serviceRunning).toBe(false);
+  await act(async () => { await deliver(at(1000)); }); // Late callbacks after the interruption.
   await act(async () => recorder.current!.savePartial());
+  expect(storedPoints()).toEqual([stored(at(0))]);
+  expect(store.discardRecordingSession).not.toHaveBeenCalled();
   expect(store.finishRecordingSession).toHaveBeenCalledWith(session.id, undefined);
+  expect(store.appendRecordingPoints.mock.invocationCallOrder[0])
+    .toBeLessThan(store.finishRecordingSession.mock.invocationCallOrder[0]);
 });
 
 test('a failed point write stays buffered until the user retries saving', async () => {
@@ -187,10 +245,31 @@ test('a failed point write stays buffered until the user retries saving', async 
   });
   expect(recorder.current!.recovery).toEqual(session);
   expect(recorder.current!.recordingError).toContain('store GPS points');
+  expect(serviceRunning).toBe(false);
   store.appendRecordingPoints.mockResolvedValue(undefined);
   await act(async () => recorder.current!.savePartial());
   expect(store.appendRecordingPoints).toHaveBeenLastCalledWith(session.id, [stored(at(0))]);
   expect(store.finishRecordingSession).toHaveBeenCalledTimes(1);
+});
+
+test('a slow finalization keeps Save and Discard serialized until the transaction settles', async () => {
+  let finish!: () => void;
+  store.getRecordingSession.mockResolvedValue(session);
+  store.finishRecordingSession.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await mount();
+  await act(async () => { void recorder.current!.savePartial(); });
+  await wait(20_000); // Longer than the storage timeout.
+  expect(recorder.current!.saving).toBe(true);
+  expect(recorder.current!.saveMessage).toContain('Still saving');
+  await act(async () => { await recorder.current!.discard(); });
+  await act(async () => { await recorder.current!.savePartial(); });
+  expect(store.discardRecordingSession).not.toHaveBeenCalled();
+  expect(store.finishRecordingSession).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  expect(recorder.current!.saving).toBe(false);
+  expect(recorder.current!.recovery).toBeNull();
+  expect(recorder.current!.saveMessage).toBe('Activity saved on this device.');
+  expect(store.discardRecordingSession).not.toHaveBeenCalled();
 });
 
 test('a recovered session blocks Start until an explicit decision, including after a failed save', async () => {
@@ -202,36 +281,23 @@ test('a recovered session blocks Start until an explicit decision, including aft
   expect(location.startLocationUpdatesAsync).not.toHaveBeenCalled();
   await act(async () => recorder.current!.savePartial());
   expect(recorder.current!.recovery).toEqual(session);
+  expect(recorder.current!.recordingError).toContain('device storage');
   await act(async () => recorder.current!.discard());
   expect(store.discardRecordingSession).toHaveBeenCalledWith(session.id);
   expect(recorder.current!.canStart).toBe(true);
 });
 
-test('reopening the Recorder resumes a running service from stored fixes without a second task', async () => {
-  serviceRunning = true;
+test('reopening the Recorder in the same process resumes without registering the task again', async () => {
+  await start();
+  await act(async () => { await deliver(at(0)); });
+  await unmount();
   store.getRecordingSession.mockResolvedValue(session);
-  store.getRecordingPoints.mockResolvedValue([stored(at(0)), stored(at(1000, -8.601))]);
+  store.getRecordingPoints.mockResolvedValue([stored(at(0))]);
   await mount();
   expect(recorder.current!.isRecording).toBe(true);
-  expect(recorder.current!.recovery).toBeNull();
-  expect(recorder.current!.trackPoints).toHaveLength(2);
-  // A fix stored by the task and also delivered to the UI is counted once.
-  await act(async () => { await deliver(at(1000, -8.601), at(2000, -8.602)); });
-  expect(recorder.current!.trackPoints).toHaveLength(3);
-  expect(location.startLocationUpdatesAsync).not.toHaveBeenCalled();
-  await act(async () => {
-    recorder.current!.stop();
-    await jest.advanceTimersByTimeAsync(5000);
-  });
-  expect(store.finishRecordingSession).toHaveBeenCalledWith(session.id, expect.any(Date));
-  expect(serviceRunning).toBe(false);
-});
-
-test('an orphaned service without a session is stopped on launch', async () => {
-  serviceRunning = true;
-  await mount();
-  expect(serviceRunning).toBe(false);
-  expect(recorder.current!.canStart).toBe(true);
+  expect(recorder.current!.notice).toBeNull();
+  expect(recorder.current!.trackPoints).toHaveLength(1);
+  expect(location.startLocationUpdatesAsync).toHaveBeenCalledTimes(1);
 });
 
 test('when Android stops the service, returning to the app interrupts and keeps the session', async () => {
@@ -272,11 +338,12 @@ test('location services turned off block Start with an explanation', async () =>
   expect(recorder.current!.recordingError).toContain('Location services are off');
 });
 
-test('live track skips replayed fixes, follows GPS time and ignores stale cached fixes', async () => {
+test('live track skips replayed fixes, follows GPS time and rejects every fix from before Start', async () => {
   await start();
   const early = at(-500);
+  const cached = { ...sample, timestamp: session.startTime.getTime() - 5000 };
   const stale = { ...sample, timestamp: session.startTime.getTime() - 10 * 60_000 };
-  await act(async () => { await deliver(sample, early, stale); await deliver(sample); });
+  await act(async () => { await deliver(sample, early, cached, stale); await deliver(sample); });
   expect(recorder.current!.trackPoints.map((p) => p.timestamp.getTime())).toEqual([early.timestamp, sample.timestamp]);
   expect(store.appendRecordingPoints.mock.calls[0][1]).toEqual([stored(sample), stored(early)]);
 });
@@ -288,6 +355,25 @@ test('optional background access reports its state and asks only on request', as
   expect(location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
   await act(async () => recorder.current!.requestBackgroundAccess());
   expect(recorder.current!.backgroundAccess).toBe('granted');
+});
+
+test('other platforms keep foreground-only recording through the same storage pipeline', async () => {
+  platform.OS = 'ios';
+  const remove = jest.fn();
+  location.watchPositionAsync.mockResolvedValue({ remove });
+  await start();
+  expect(location.startLocationUpdatesAsync).not.toHaveBeenCalled();
+  expect(recorder.current!.backgroundAccess).toBe('unavailable');
+  expect(location.getBackgroundPermissionsAsync).not.toHaveBeenCalled();
+  const [, onFix] = location.watchPositionAsync.mock.calls[0];
+  await act(async () => { onFix(at(0)); onFix(at(1000, -8.601)); });
+  expect(storedPoints()).toEqual([stored(at(0)), stored(at(1000, -8.601))]);
+  expect(recorder.current!.trackPoints).toHaveLength(2);
+  await act(async () => { recorder.current!.stop(); });
+  await wait(0);
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(location.stopLocationUpdatesAsync).not.toHaveBeenCalled();
+  expect(store.finishRecordingSession).toHaveBeenCalledTimes(1);
 });
 
 test('permission taps await an in-flight foreground check', async () => {

@@ -2,6 +2,7 @@ import { Camera, GeoJSONSource, Map as NativeMap, NativeUserLocation } from '@ma
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { act } from 'react';
+import { Platform, Text } from 'react-native';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 
 import RouteMap from '../../../components/RouteMap';
@@ -33,6 +34,7 @@ const regionChange = (userInteraction: boolean) => map().props.onRegionWillChang
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (Platform as { OS: string }).OS = 'android';
   jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(granted as Location.LocationPermissionResponse);
   jest.mocked(Location.getBackgroundPermissionsAsync).mockResolvedValue(granted as Location.LocationPermissionResponse);
   jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(true);
@@ -43,7 +45,10 @@ beforeEach(() => {
   jest.mocked(storage.beginRecordingSession).mockResolvedValue({ id: 'walk', sport: 'hiking', startTime: new Date() });
   jest.mocked(storage.appendRecordingPoints).mockResolvedValue(undefined);
 });
-afterEach(async () => { await act(async () => screen.unmount()); });
+afterEach(async () => {
+  await act(async () => screen.unmount());
+  (Platform as { OS: string }).OS = 'ios';
+});
 
 test('only a manual camera change leaves follow, and Recenter restores it before the first fix', async () => {
   await act(async () => { screen = create(<RecorderScreen />); });
@@ -112,6 +117,20 @@ test('denied permission presents the permission action without a GPS camera or R
   expect(screen.root.findAllByType(NativeMap)).toHaveLength(0);
   expect(screen.root.findAllByProps({ accessibilityLabel: 'Recenter map' })).toHaveLength(0);
   expect(screen.root.findByProps({ children: 'Allow location access' })).toBeDefined();
+  const texts = screen.root.findAllByType(Text).map((text) => String(text.props.children));
+  expect(texts.some((text) => text.includes('also while the screen is locked'))).toBe(true);
+});
+
+test('outside Android the Recorder makes no screen-locked recording claim', async () => {
+  (Platform as { OS: string }).OS = 'ios';
+  jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValueOnce({
+    ...granted, status: 'denied', granted: false,
+  } as Location.LocationPermissionResponse);
+  await act(async () => { screen = create(<RecorderScreen />); });
+  const texts = () => screen.root.findAllByType(Text).map((text) => String(text.props.children));
+  expect(texts()).toContain('trailOS uses GPS while the app is open to record your route.');
+  expect(texts().some((text) => /screen is locked|all the time/i.test(text))).toBe(false);
+  expect(Location.getBackgroundPermissionsAsync).not.toHaveBeenCalled();
 });
 
 test('a saved route fits its bounds with endpoint markers and independent camera settings', async () => {
