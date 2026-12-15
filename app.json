@@ -11,9 +11,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow trailOS to use your location for GPS activities while the app is open."
+          "locationWhenInUsePermission": "Allow trailOS to use your location for GPS activities while the app is open.",
+          "locationAlwaysAndWhenInUsePermission": "Allow trailOS to keep recording your GPS activity while the screen is locked.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
+      "expo-task-manager",
       "expo-sqlite",
       "expo-secure-store",
       "expo-system-ui",
@@ -40,7 +44,11 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {

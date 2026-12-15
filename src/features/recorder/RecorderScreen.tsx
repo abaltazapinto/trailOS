@@ -16,7 +16,8 @@ import { colors, radius, spacing, typography } from '../../ui/theme';
 import RecorderControls from './RecorderControls';
 import RecorderMap from './RecorderMap';
 import SportPicker from './SportPicker';
-import { type RecorderPermission, useActivityRecorder } from './useActivityRecorder';
+import { supportsBackgroundRecording } from './backgroundLocation';
+import { type BackgroundAccess, type RecorderPermission, useActivityRecorder } from './useActivityRecorder';
 
 const NO_TRACK = [] as const;
 const headerActions = [
@@ -51,6 +52,19 @@ export default function RecorderScreen() {
         },
       },
     ], { cancelable: true, onDismiss: dismiss });
+  }
+
+  function explainBackgroundAccess() {
+    Alert.alert(
+      'Record with the screen locked',
+      'While recording, trailOS keeps GPS running with a visible notification, even with the screen locked.'
+        + ' Optionally, choose "Allow all the time" in the next screen so Android is less likely to pause it.'
+        + ' Battery saving or force-stopping trailOS can still stop recording.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Continue', onPress: () => { void recorder.requestBackgroundAccess(); } },
+      ],
+    );
   }
 
   return (
@@ -154,6 +168,9 @@ export default function RecorderScreen() {
               {statusMessage(permission, recorder.canStart)}
             </Text>
           </View>
+          {permission.granted && supportsBackgroundRecording() && (
+            <BackgroundAccessHint access={recorder.backgroundAccess} onRequest={explainBackgroundAccess} />
+          )}
           <SportPicker value={sport} onChange={recorder.selectSport} disabled={isRecording} />
           {recorder.saveMessage && (
             <Text accessibilityLiveRegion="polite" style={styles.message}>{recorder.saveMessage}</Text>
@@ -161,6 +178,9 @@ export default function RecorderScreen() {
         </>
       )}
 
+      {recorder.notice && (
+        <Text accessibilityLiveRegion="polite" style={[styles.message, styles.warning]}>{recorder.notice}</Text>
+      )}
       {recorder.recordingError && (
         <Text accessibilityRole="alert" style={[styles.message, styles.error]}>{recorder.recordingError}</Text>
       )}
@@ -180,7 +200,11 @@ function PermissionPanel({ permission, onRequest }: { permission: RecorderPermis
   return (
     <View style={styles.permission}>
       <Text style={styles.permissionTitle}>Location needed</Text>
-      <Text style={styles.message}>trailOS uses GPS while the app is open to record your route.</Text>
+      <Text style={styles.message}>
+        {supportsBackgroundRecording()
+          ? 'trailOS uses GPS to record your route, also while the screen is locked. A notification shows while recording.'
+          : 'trailOS uses GPS while the app is open to record your route.'}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !permission.canRequest }}
@@ -190,6 +214,28 @@ function PermissionPanel({ permission, onRequest }: { permission: RecorderPermis
       >
         <Text style={styles.linkText}>Allow location access</Text>
       </Pressable>
+    </View>
+  );
+}
+
+/** Android only: screen-locked recording relies on the location foreground service. */
+function BackgroundAccessHint({ access, onRequest }: { access: BackgroundAccess; onRequest: () => void }) {
+  if (access === 'granted') {
+    return <Text style={styles.message}>Screen-locked recording: location allowed all the time.</Text>;
+  }
+  if (access === 'checking' || access === 'unavailable') return null;
+  return (
+    <View>
+      <Text style={styles.message}>
+        Recording continues with the screen locked while the trailOS notification is shown.
+      </Text>
+      {access === 'not-granted' ? (
+        <Pressable accessibilityRole="button" onPress={onRequest} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+          <Text style={styles.linkText}>Allow location all the time (optional)</Text>
+        </Pressable>
+      ) : (
+        <Text style={styles.message}>“Allow all the time” can be enabled in the app&apos;s location settings.</Text>
+      )}
     </View>
   );
 }
@@ -234,6 +280,7 @@ const styles = StyleSheet.create({
   statusText: { ...typography.body, color: colors.textSecondary, flexShrink: 1 },
   message: { ...typography.caption, color: colors.textSecondary },
   error: { color: colors.danger },
+  warning: { color: colors.warning },
   permission: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.sm },
   permissionTitle: { ...typography.title, color: colors.textPrimary },
   recovery: { flex: 1, justifyContent: 'center', gap: spacing.sm },

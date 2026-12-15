@@ -33,6 +33,8 @@ Local-first activity tracker for hiking, running and cycling.
 
 Early development.
 
+- [Background GPS recording on Android](docs/BACKGROUND_GPS.md): how it works, permissions and limits.
+
 ## Planned features
 
 - [Activity photos, galleries and share cards](docs/ACTIVITY_MEDIA.md) — future roadmap; no media implementation yet.

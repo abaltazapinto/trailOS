@@ -57,6 +57,20 @@ export async function appendRecordingPoints(id: string, points: readonly Recordi
   );
 }
 
+/** Stored fixes of an unfinished recording, in GPS time order. */
+export async function getRecordingPoints(id: string): Promise<RecordingPoint[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{
+    latitude: number; longitude: number; timestamp: string; elevation: number | null;
+  }>('SELECT latitude, longitude, timestamp, elevation FROM recording_points WHERE sessionId = ? ORDER BY timestamp, rowid', id);
+  return rows.map((row) => ({
+    latitude: row.latitude,
+    longitude: row.longitude,
+    timestamp: new Date(row.timestamp),
+    elevation: row.elevation ?? undefined,
+  }));
+}
+
 export async function discardRecordingSession(id: string) {
   const db = await getDatabase();
   // Foreign keys and cascading deletes are enabled on this connection.
