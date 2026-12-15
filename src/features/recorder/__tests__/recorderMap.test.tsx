@@ -1,5 +1,6 @@
 import { Camera, GeoJSONSource, Map as NativeMap, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
 import { act } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -12,14 +13,18 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('expo-location', () => ({
-  Accuracy: { High: 4 }, getForegroundPermissionsAsync: jest.fn(), watchPositionAsync: jest.fn(),
+  Accuracy: { High: 4 }, getForegroundPermissionsAsync: jest.fn(), getBackgroundPermissionsAsync: jest.fn(),
+  hasServicesEnabledAsync: jest.fn(), startLocationUpdatesAsync: jest.fn(), hasStartedLocationUpdatesAsync: jest.fn(),
+  watchPositionAsync: jest.fn(),
 }));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('../../../storage/recordingSessions', () => ({
   getRecordingSession: jest.fn(), beginRecordingSession: jest.fn(), appendRecordingPoints: jest.fn(),
+  getRecordingPoints: jest.fn(),
 }));
 
 const granted = { status: 'granted', granted: true, expires: 'never', canAskAgain: true } as const;
-const remove = jest.fn();
+const [[taskName, deliver]] = jest.mocked(TaskManager.defineTask).mock.calls;
 let screen: ReactTestRenderer;
 const map = () => screen.root.findByType(NativeMap);
 const camera = () => screen.root.findByType(Camera);
@@ -29,7 +34,11 @@ const regionChange = (userInteraction: boolean) => map().props.onRegionWillChang
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(granted as Location.LocationPermissionResponse);
-  jest.mocked(Location.watchPositionAsync).mockResolvedValue({ remove });
+  jest.mocked(Location.getBackgroundPermissionsAsync).mockResolvedValue(granted as Location.LocationPermissionResponse);
+  jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(true);
+  jest.mocked(Location.startLocationUpdatesAsync).mockResolvedValue(undefined);
+  jest.mocked(Location.hasStartedLocationUpdatesAsync).mockResolvedValue(false);
+  jest.mocked(storage.getRecordingPoints).mockResolvedValue([]);
   jest.mocked(storage.getRecordingSession).mockResolvedValue(null);
   jest.mocked(storage.beginRecordingSession).mockResolvedValue({ id: 'walk', sport: 'hiking', startTime: new Date() });
   jest.mocked(storage.appendRecordingPoints).mockResolvedValue(undefined);
@@ -61,7 +70,7 @@ test('only a manual camera change leaves follow, and Recenter restores it before
   expect(Location.watchPositionAsync).not.toHaveBeenCalled();
 });
 
-test('starting in Explore retains the viewport, draws new fixes and keeps one recording watcher across mode changes', async () => {
+test('starting in Explore retains the viewport, draws new fixes and keeps one recording task across mode changes', async () => {
   await act(async () => { screen = create(<RecorderScreen />); });
   const idleMap = map();
   await act(async () => {
@@ -71,12 +80,15 @@ test('starting in Explore retains the viewport, draws new fixes and keeps one re
   });
   await act(async () => button('Start activity').props.onPress());
   expect(map()).toBe(idleMap);
-  const [options, onFix] = jest.mocked(Location.watchPositionAsync).mock.calls[0];
-  expect(options.accuracy).toBe(Location.Accuracy.High);
+  const [, options] = jest.mocked(Location.startLocationUpdatesAsync).mock.calls[0];
+  expect(options?.accuracy).toBe(Location.Accuracy.High);
   const coords = { latitude: 41, longitude: -8.6, altitude: 20, accuracy: 3, altitudeAccuracy: 5, heading: null, speed: null };
+  const now = Date.now();
   await act(async () => {
-    onFix({ timestamp: 1000, coords });
-    onFix({ timestamp: 2000, coords: { ...coords, longitude: -8.61 } });
+    await deliver({
+      data: { locations: [{ timestamp: now + 1000, coords }, { timestamp: now + 2000, coords: { ...coords, longitude: -8.61 } }] },
+      error: null, executionInfo: { eventId: '1', taskName, appState: 'active' },
+    });
   });
   expect(camera().props.trackUserLocation).toBeUndefined();
   expect(screen.root.findByType(GeoJSONSource).props.data.geometry.coordinates).toEqual([[-8.6, 41], [-8.61, 41]]);
@@ -88,8 +100,8 @@ test('starting in Explore retains the viewport, draws new fixes and keeps one re
   });
   expect(camera().props.trackUserLocation).toBeUndefined();
   expect(screen.root.findAllByType(NativeUserLocation)).toHaveLength(1);
-  expect(Location.watchPositionAsync).toHaveBeenCalledTimes(1);
-  expect(remove).not.toHaveBeenCalled();
+  expect(Location.startLocationUpdatesAsync).toHaveBeenCalledTimes(1);
+  expect(Location.watchPositionAsync).not.toHaveBeenCalled();
 });
 
 test('denied permission presents the permission action without a GPS camera or Recenter', async () => {

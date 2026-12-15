@@ -10,7 +10,10 @@ import { getRecordingSession, discardRecordingSession, finishRecordingSession } 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: jest.fn(), PermissionStatus: { GRANTED: 'granted', DENIED: 'denied' },
+  getBackgroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'denied', granted: false, canAskAgain: true }),
+  hasStartedLocationUpdatesAsync: jest.fn().mockResolvedValue(false),
 }));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('../../../components/RouteMap', () => () => null);
 jest.mock('../../../storage/recordingSessions', () => ({
   getRecordingSession: jest.fn().mockResolvedValue(null), discardRecordingSession: jest.fn(), finishRecordingSession: jest.fn(),
