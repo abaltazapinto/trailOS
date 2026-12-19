@@ -21,6 +21,13 @@ async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
         averageSpeed REAL NOT NULL,
         elevationGain REAL
       );
+      CREATE TABLE IF NOT EXISTS planned_routes (
+        id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+        name TEXT NOT NULL,
+        fileName TEXT NOT NULL,
+        attribution TEXT NOT NULL,
+        segments TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS recording_sessions (
         slot INTEGER PRIMARY KEY CHECK (slot = 1),
         id TEXT UNIQUE NOT NULL DEFAULT (lower(hex(randomblob(16)))),

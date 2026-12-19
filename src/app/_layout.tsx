@@ -24,6 +24,8 @@ export default function RootLayout() {
     <ThemeProvider value={navigationTheme}>
       <Stack screenOptions={{ contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="routes/index" options={{ title: 'Planned routes' }} />
+        <Stack.Screen name="routes/[id]" options={{ title: 'Route preview' }} />
         <Stack.Screen name="history" options={{ title: 'Activity history' }} />
         <Stack.Screen name="activity/[id]" options={{ title: 'Activity detail' }} />
         <Stack.Screen name="garmin" options={{ presentation: 'modal', title: 'Import activities' }} />

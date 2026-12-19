@@ -20,6 +20,7 @@ import { type RecorderPermission, useActivityRecorder } from './useActivityRecor
 
 const NO_TRACK = [] as const;
 const headerActions = [
+  { route: '/routes', label: 'Routes', accessibilityLabel: 'Planned routes' },
   { route: '/history', label: 'History', accessibilityLabel: 'Activity history' },
   { route: '/garmin', label: 'Garmin', accessibilityLabel: 'Garmin sync and import' },
 ] as const;
@@ -209,7 +210,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.md },
   header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { ...typography.title, color: colors.accent },
-  headerActions: { flexDirection: 'row' },
+  headerActions: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, justifyContent: 'flex-end' },
   headerAction: { minHeight: 48, paddingHorizontal: spacing.md, justifyContent: 'center' },
   headerActionText: { ...typography.body, fontWeight: '600', color: colors.textPrimary },
   chips: { flexDirection: 'row', gap: spacing.sm },

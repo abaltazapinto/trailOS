@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { GpsTrackPoint } from '../domain/activity';
+import type { RouteCoordinate } from '../domain/plannedRoute';
 import { colors } from '../ui/theme';
 
 /**
@@ -22,24 +23,26 @@ const MIN_BOUNDS_SPAN_DEGREES = 1e-5;
 const RECORDER_VIEW_STATE: InitialViewState = { zoom: DEFAULT_ZOOM };
 
 /** Bounds of the finite coordinates in one pass; null when there are none. */
-function trackBounds(track: readonly GpsTrackPoint[]): LngLatBounds | null {
+function trackBounds(segments: RouteCoordinate[][]): LngLatBounds | null {
   let west = Infinity;
   let south = Infinity;
   let east = -Infinity;
   let north = -Infinity;
-  for (const { longitude, latitude } of track) {
-    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) continue;
-    if (longitude < west) west = longitude;
-    if (longitude > east) east = longitude;
-    if (latitude < south) south = latitude;
-    if (latitude > north) north = latitude;
+  for (const segment of segments) {
+    for (const [longitude, latitude] of segment) {
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) continue;
+      west = Math.min(west, longitude);
+      east = Math.max(east, longitude);
+      south = Math.min(south, latitude);
+      north = Math.max(north, latitude);
+    }
   }
   return west <= east ? [west, south, east, north] : null;
 }
 
 /** Fits the whole route, or centres on it when it collapses to one position. */
-function routeViewState(track: readonly GpsTrackPoint[]): InitialViewState {
-  const bounds = trackBounds(track);
+function routeViewState(segments: RouteCoordinate[][]): InitialViewState {
+  const bounds = trackBounds(segments);
   if (!bounds) return RECORDER_VIEW_STATE;
   const [west, south, east, north] = bounds;
   if (east - west < MIN_BOUNDS_SPAN_DEGREES && north - south < MIN_BOUNDS_SPAN_DEGREES) {
@@ -48,9 +51,10 @@ function routeViewState(track: readonly GpsTrackPoint[]): InitialViewState {
   return { bounds, padding: ROUTE_PADDING };
 }
 
-interface RouteMapProps {
-  /** Route to draw, in traversal order. Fewer than two points draws nothing. */
-  track: readonly GpsTrackPoint[];
+type RouteGeometry = { track: readonly GpsTrackPoint[]; segments?: never }
+  | { segments: RouteCoordinate[][]; track?: never };
+
+type RouteMapProps = RouteGeometry & {
   /** Shows the device position puck. Requires granted location permission. */
   showUserLocation: boolean;
   /** Keeps the camera centred on the device position until manual exploration. */
@@ -59,28 +63,33 @@ interface RouteMapProps {
   fitRoute?: boolean;
   showRouteMarkers?: boolean;
   style?: StyleProp<ViewStyle>;
-}
+};
 
 /** Dark outdoor map with an optional route line and the user's position. */
 export default function RouteMap({
-  track, showUserLocation, followUser, onMapGesture, fitRoute = false, showRouteMarkers = false, style,
+  track, segments, showUserLocation, followUser, onMapGesture, fitRoute = false, showRouteMarkers = false, style,
 }: RouteMapProps) {
   const touchingMap = useRef(false);
-  const route = useMemo<GeoJSON.Feature<GeoJSON.LineString> | null>(() => (
-    track.length < 2 ? null : {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: track.map((point) => [point.longitude, point.latitude]),
-      },
-    }
-  ), [track]);
+  const paths = useMemo(() => {
+    if (segments) return segments.filter((segment) => segment.length > 0);
+    if (!track?.length) return [];
+    return [track.map(({ longitude, latitude }): RouteCoordinate => [longitude, latitude])];
+  }, [segments, track]);
+  const route = useMemo<GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString> | null>(() => {
+    const lines = paths.filter((path) => path.length >= 2);
+    if (!lines.length) return null;
+    return {
+      type: 'Feature', properties: {},
+      geometry: lines.length === 1 ? { type: 'LineString', coordinates: lines[0] }
+        : { type: 'MultiLineString', coordinates: lines },
+    };
+  }, [paths]);
+  const isolated = useMemo(() => segments?.filter((segment) => segment.length === 1).map(([point]) => point), [segments]);
   const markers = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point> | null>(() => {
-    if (!showRouteMarkers || track.length === 0) return null;
-    const start = track[0];
-    const finish = track[track.length - 1];
-    const samePosition = start.latitude === finish.latitude && start.longitude === finish.longitude;
+    if (!showRouteMarkers || !paths.length) return null;
+    const start = paths[0][0];
+    const finish = paths[paths.length - 1].at(-1)!;
+    const samePosition = start[0] === finish[0] && start[1] === finish[1];
     const endpoints = samePosition ? [{ point: start, label: 'S/F' }] : [
       { point: start, label: 'S' }, { point: finish, label: 'F' },
     ];
@@ -89,13 +98,13 @@ export default function RouteMap({
       features: endpoints.map(({ point, label }) => ({
         type: 'Feature',
         properties: { label },
-        geometry: { type: 'Point', coordinates: [point.longitude, point.latitude] },
+        geometry: { type: 'Point', coordinates: point },
       })),
     };
-  }, [showRouteMarkers, track]);
+  }, [showRouteMarkers, paths]);
   const initialViewState = useMemo(
-    () => (fitRoute ? routeViewState(track) : RECORDER_VIEW_STATE),
-    [fitRoute, track],
+    () => (fitRoute ? routeViewState(paths) : RECORDER_VIEW_STATE),
+    [fitRoute, paths],
   );
 
   return (
@@ -133,6 +142,13 @@ export default function RouteMap({
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
             paint={{ 'line-color': colors.accent, 'line-width': 5 }}
           />
+        </GeoJSONSource>
+      )}
+      {isolated && isolated.length > 0 && (
+        <GeoJSONSource id="isolated-points" data={{
+          type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: isolated },
+        }}>
+          <Layer id="isolated-dots" type="circle" paint={{ 'circle-radius': 4, 'circle-color': colors.accent }} />
         </GeoJSONSource>
       )}
       {markers && (

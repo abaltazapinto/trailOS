@@ -16,13 +16,17 @@ jest.mock('../../../storage/recordingSessions', () => ({
   getRecordingSession: jest.fn().mockResolvedValue(null), discardRecordingSession: jest.fn(), finishRecordingSession: jest.fn(),
 }));
 
-test('the idle Recorder offers History alongside Garmin and opens /history', async () => {
+test('the idle Recorder offers separate Routes, History and Garmin actions', async () => {
   jest.mocked(getForegroundPermissionsAsync).mockResolvedValue({
     status: PermissionStatus.GRANTED, granted: true, expires: 'never', canAskAgain: true,
   });
   let screen!: ReactTestRenderer;
   await act(async () => { screen = create(<RecorderRoute />); });
   try {
+    const routes = screen.root.findByProps({ accessibilityLabel: 'Planned routes', disabled: false });
+    expect(routes.findByType(Text).props.children).toBe('Routes');
+    routes.props.onPress();
+    expect(router.push).toHaveBeenCalledWith('/routes');
     const history = screen.root.findByProps({ accessibilityLabel: 'Activity history', disabled: false });
     expect(history.findByType(Text).props.children).toBe('History');
     const garmin = screen.root.findByProps({ accessibilityLabel: 'Garmin sync and import', disabled: false });
