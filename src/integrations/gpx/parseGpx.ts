@@ -12,6 +12,7 @@ const creditFields: Record<string, string> = {
 const linkPaths = new Set(['gpx/metadata/link', 'gpx/metadata/author/link', 'gpx/trk/link', 'gpx/rte/link']);
 const namePaths = new Set(['gpx/metadata/name', 'gpx/name', 'gpx/trk/name', 'gpx/rte/name']);
 const CHUNK_SIZE = 64 * 1024;
+const MAX_POINTS = 200_000;
 
 function coordinate(value: string | undefined, limit: number): number {
   const text = value?.trim() ?? '';
@@ -26,6 +27,7 @@ export async function parseGpx(xml: string, fileName: string): Promise<Omit<Plan
   const parser = new SaxesParser({ xmlns: true });
   const path: string[] = [];
   const segments: RouteCoordinate[][] = [];
+  let pointCount = 0;
   const credits = new Set<string>();
   let namespace = '';
   let segment: RouteCoordinate[] | undefined;
@@ -54,6 +56,9 @@ export async function parseGpx(xml: string, fileName: string): Promise<Omit<Plan
     collectText = namePaths.has(key) || key in creditFields;
     if (key === 'gpx/trk/trkseg' || key === 'gpx/rte') segment = [];
     if (key === 'gpx/trk/trkseg/trkpt' || key === 'gpx/rte/rtept') {
+      if (++pointCount > MAX_POINTS) {
+        throw new Error('This GPX exceeds the limit of 200,000 points. Split it into smaller files and try again.');
+      }
       segment!.push([coordinate(tag.attributes.lon?.value, 180), coordinate(tag.attributes.lat?.value, 90)]);
     }
     if (linkPaths.has(key)) addCredit('Link', tag.attributes.href?.value);

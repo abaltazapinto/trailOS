@@ -9,6 +9,9 @@ import { listPlannedRoutes } from '../../storage/plannedRoutes';
 import ActivityButton from '../../ui/ActivityButton';
 import { colors, radius, spacing, typography } from '../../ui/theme';
 
+// Back can unmount the importing screen and reopen Routes before the save finishes.
+const focusedLibraries = new Set<() => void>();
+
 export default function PlannedRoutesScreen() {
   const [routes, setRoutes] = useState<PlannedRouteSummary[] | null>(null);
   const [error, setError] = useState('');
@@ -18,15 +21,24 @@ export default function PlannedRoutesScreen() {
   const focusVersion = useRef(0);
 
   useFocusEffect(useCallback(() => {
-    const version = ++focusVersion.current;
     opening.current = false;
-    setError('');
-    listPlannedRoutes().then((rows) => {
-      if (version === focusVersion.current) setRoutes(rows);
-    }).catch(() => {
-      if (version === focusVersion.current) setError('Could not load planned routes. Reopen Routes to retry.');
-    });
-    return () => { focusVersion.current++; };
+    let latestRequest = 0;
+    function refresh() {
+      const request = ++latestRequest;
+      setError('');
+      listPlannedRoutes().then((rows) => {
+        if (request === latestRequest) setRoutes(rows);
+      }).catch(() => {
+        if (request === latestRequest) setError('Could not load planned routes. Reopen Routes to retry.');
+      });
+    }
+    focusedLibraries.add(refresh);
+    refresh();
+    return () => {
+      focusedLibraries.delete(refresh);
+      latestRequest++;
+      focusVersion.current++;
+    };
   }, []));
 
   function openRoute(id: string) {
@@ -43,7 +55,10 @@ export default function PlannedRoutesScreen() {
     setError('');
     try {
       const id = await importGpxFile();
-      if (id && version === focusVersion.current) openRoute(id);
+      if (id) {
+        for (const refresh of focusedLibraries) refresh();
+        if (version === focusVersion.current) openRoute(id);
+      }
     } catch (reason) {
       if (version === focusVersion.current) {
         setError(reason instanceof Error ? reason.message : 'Could not import this file. Choose a GPX and try again.');

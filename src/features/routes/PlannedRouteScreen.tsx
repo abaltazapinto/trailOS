@@ -32,7 +32,8 @@ function RoutePreview({ id }: { id: string }) {
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       {route ? (
         <>
-          <RouteMap segments={route.segments} fitRoute showRouteMarkers showUserLocation={false} followUser={false} />
+          <RouteMap style={styles.map} segments={route.segments} fitRoute showRouteMarkers
+            showUserLocation={false} followUser={false} />
           <ScrollView style={styles.details} contentContainerStyle={styles.content}>
             <Text accessibilityRole="header" style={styles.name}>{route.name}</Text>
             <Text style={styles.summary}>
@@ -51,6 +52,7 @@ function RoutePreview({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  map: { flex: 1 },
   details: { flexGrow: 0, maxHeight: '40%' },
   content: { padding: spacing.lg, gap: spacing.xs },
   name: { ...typography.title, color: colors.textPrimary },

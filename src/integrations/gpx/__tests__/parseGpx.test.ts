@@ -22,11 +22,20 @@ test('accepts namespaced tracks, multiple tracks, empty segments and an unnamed 
 });
 
 test.each(['', '<gpx>', '<other/>', '<gpx/>', '<gpx><wpt lat="1" lon="2"/></gpx>',
+  ` <?xml version="1.0"?><gpx>${track}</gpx>`, '<gpx><rte><rtept lat="4.12e1" lon="0"/></rte></gpx>',
   '<gpx><rte><rtept lat="" lon="0"/></rte></gpx>', '<gpx><rte><rtept lat="91" lon="0"/></rte></gpx>',
   '<gpx><rte><rtept lat="0" lon="NaN"/></rte></gpx>', '<gpx><rte><rtept lat="5"/></rte></gpx>',
   '<!DOCTYPE gpx><gpx/>', `<gpx>${track}</wrong>`,
 ])('rejects unusable input instead of saving a partial route: %s', async (xml) => {
   await expect(parseGpx(xml, 'bad.gpx')).rejects.toThrow(/choose|try again/i);
+});
+
+test('accepts exactly 200,000 points across tracks and routes', async () => {
+  const point = '<trkpt lat="41" lon="-8"/>';
+  const xml = `<gpx><rte><rtept lat="42" lon="-9"/></rte>
+    <trk><trkseg>${point.repeat(100_000)}</trkseg><trkseg>${point.repeat(99_999)}</trkseg></trk></gpx>`;
+  const { segments } = await parseGpx(xml, 'limit.gpx');
+  expect(segments.map((segment) => segment.length)).toEqual([1, 100_000, 99_999]);
 });
 
 test('keeps long tracks intact across parser chunks and preserves GPX 1.0 sources', async () => {
