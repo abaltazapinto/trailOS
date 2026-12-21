@@ -117,7 +117,8 @@ stateDiagram-v2
 │   │   ├── styles/{dark,outdoor}.json
 │   │   ├── fonts/  sprites/
 │   │   ├── martin.yaml
-│   │   └── manifest.sha256        # + source URLs, md5s, dates, licences
+│   │   ├── sources.json           # source URLs, upstream checksums, dates, licences
+│   │   └── manifest.sha256
 │   └── 20261107/                  # previous verified release, kept
 └── current -> releases/20261221   # switched atomically after verification
 ```
@@ -184,7 +185,7 @@ Personal, non-commercial prototype. Tiles are built from open data and are not r
 
 - Put attribution strings in each source's TileJSON or in the style's `attribution` fields. `RouteMap` already enables MapLibre's attribution control.
 - The proof of concept must confirm all credits show **offline**.
-- `manifest.sha256` records the licence and source of each file.
+- `sources.json` records the licence and source of each file.
 
 ## 8. Failure modes and offline integrity
 
@@ -201,7 +202,7 @@ Personal, non-commercial prototype. Tiles are built from open data and are not r
 | 9 | Pi hostname or IP changes | online calls fail; offline unaffected | Stable hostname. Release-versioned paths. |
 | 10 | TLS or cleartext rejected by Android | download fails at start | **Open:** Android release builds normally block cleartext HTTP and distrust user-installed CAs, which affects Caddy `tls internal` (Android network security config, **unverified here**). Options: a publicly trusted certificate for a home hostname, or a reviewed config-plugin exception (Expo SDK 57 docs must be read first). Decide before any release build. |
 | 11 | Terrain silently 30 m in parts of Valongo | compare with DGT MDT | Document the areas. Contours from DGT directly. |
-| 12 | Upstream data moves or changes (Mapterhorn, Geofabrik) | manifest records URLs, md5s and dates | Releases are self-contained copies. Rebuilds are reproducible. |
+| 12 | Upstream data moves or changes (Mapterhorn, Geofabrik) | `sources.json` records URLs, upstream checksums and dates | Releases are self-contained copies. Rebuilds are reproducible. |
 | 13 | Phone storage full | error listener | Show size before download. Delete per region. |
 | 14 | Pi storage fails | health check, SMART | NVMe instead of microSD. Rebuild from workstation artefacts. |
 | 15 | Martin unhealthy | `/health`. Compose does not restart unhealthy containers. | Manual restart in the proof of concept. Add a watchdog later if needed. |
@@ -229,7 +230,25 @@ pmtiles verify terrain-valongo-lo.pmtiles && pmtiles verify terrain-valongo-hi.p
 gdal_contour -i 10 -a ele valongo-mdt.tif contours-valongo.geojson
 tippecanoe -o contours-valongo.mbtiles -Z11 -z14 -l contour contours-valongo.geojson
 
-sha256sum * > manifest.sha256
+```
+
+**Release integrity (Debian, Bash and GNU tools).** Once all files including `sources.json` are final, run this from the staged release root with a writable parent on the same filesystem. Keep the release unchanged during hashing. The pipeline sorts NUL-delimited paths, includes nested regular files and excludes only the root manifest. A failed or empty build leaves the previous manifest intact. Stop on failure.
+
+```bash
+(
+  set -euo pipefail
+  tmp=$(mktemp ../.manifest.XXXXXXXX)
+  trap 'rm -f -- "$tmp"' EXIT
+  find . -type f ! -path './manifest.sha256' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum -- > "$tmp"
+  test -s "$tmp"
+  mv -fT -- "$tmp" ./manifest.sha256
+)
+```
+
+On the Pi, run the following from the copied release root before switching `current`. A nonzero exit means the release must stay inactive. This checks listed files against the trusted manifest. It does not detect extra files.
+
+```bash
+sha256sum --check --strict manifest.sha256
 ```
 
 **Styles:**
