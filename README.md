@@ -33,6 +33,18 @@ Local-first activity tracker for hiking, running and cycling.
 
 Early development.
 
+## Preview a GPX route
+
+From the idle recorder, open **Routes → Import GPX** and select a local GPX file you have permission to use. The preview fits all segments on OpenFreeMap Dark. **S** marks the start, **F** marks the finish and **S/F** marks a shared endpoint.
+
+Each file can contain up to **200,000 track and route points combined** across all segments and must fit within **16 MB**. If either limit is exceeded, the library stays unchanged. Split the GPX into smaller files and try again.
+
+Each track segment and each GPX route is drawn separately in file order. Route points are joined directly within their route, without calculating directions. Isolated points appear as dots. Waypoint-only files have no route to preview.
+
+Reopen a saved route from **Routes** after restarting the app. SQLite stores its geometry, filename and available source credits locally. Importing leaves **History** unchanged. The basemap needs network access. Live GPS guidance is outside this preview.
+
+If the file includes an XML declaration, remove any whitespace before `<?xml`. Use decimal coordinates such as `41.2` because the parser rejects exponential notation such as `4.12e1`. Routes crossing the antimeridian (±180° longitude) may display a line across the map or zoom out too far.
+
 ## Planned features
 
 - [Activity photos, galleries and share cards](docs/ACTIVITY_MEDIA.md) — future roadmap; no media implementation yet.
