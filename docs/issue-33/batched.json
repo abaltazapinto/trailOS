@@ -1,0 +1,228 @@
+{
+  "node": "v22.23.1",
+  "cpu": "11th Gen Intel(R) Core(TM) i7-11850H @ 2.50GHz",
+  "reps": 5,
+  "baselineRevision": "35fb58cfd9e1e8e930e5557a188647cf40b43cac",
+  "writerBlob": "da7eeb14c58841d857e7ab2b86cc325bcad5036d",
+  "revision": "35fb58cfd9e1e8e930e5557a188647cf40b43cac",
+  "verify": {"checks": "passed", "sqlite": "3.51.3"},
+  "600.fit": {
+    "bytes": 13918,
+    "rows": [
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.865, "extract": 0.017, "extractMax": 0.017, "decode": 8.23, "fitParse": 8.859, "fitParseMax": 8.859, "lookup": 0.185, "save": 1.536, "importMs": 11.619, "heapAtImportDelta": 5.283, "resultHeapDelta": 0.136, "summaryHeapDelta": 0.027, "history": 0.266, "detailRead": 0.739, "mapJS": 0.178, "geoJSON": 0.139, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.453, "extract": 0.004, "extractMax": 0.004, "decode": 7.045, "fitParse": 7.86, "fitParseMax": 7.86, "lookup": 0.165, "save": 4.868, "importMs": 13.428, "heapAtImportDelta": 7.288, "resultHeapDelta": 0.112, "summaryHeapDelta": -0.024, "history": 0.851, "detailRead": 1.475, "mapJS": 0.349, "geoJSON": 0.16, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.422, "extract": 0.005, "extractMax": 0.005, "decode": 7.994, "fitParse": 9.049, "fitParseMax": 9.049, "lookup": 0.459, "save": 5.491, "importMs": 15.717, "heapAtImportDelta": 7.046, "resultHeapDelta": 0.19, "summaryHeapDelta": 0.056, "history": 0.417, "detailRead": 0.765, "mapJS": 0.189, "geoJSON": 0.123, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.698, "extract": 0.014, "extractMax": 0.014, "decode": 7.638, "fitParse": 9.308, "fitParseMax": 9.308, "lookup": 0.735, "save": 3.382, "importMs": 14.337, "heapAtImportDelta": 5.358, "resultHeapDelta": 0.17, "summaryHeapDelta": 0.037, "history": 0.278, "detailRead": 0.962, "mapJS": 0.255, "geoJSON": 0.171, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.906, "extract": 0.015, "extractMax": 0.015, "decode": 8.177, "fitParse": 8.993, "fitParseMax": 8.993, "lookup": 0.175, "save": 1.442, "importMs": 11.692, "heapAtImportDelta": 5.542, "resultHeapDelta": 0.111, "summaryHeapDelta": -0.023, "history": 0.256, "detailRead": 0.733, "mapJS": 0.243, "geoJSON": 0.169, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.593, "extract": 0.004, "extractMax": 0.004, "decode": 4.763, "fitParse": 5.221, "fitParseMax": 5.221, "lookup": 0.17, "save": 4.871, "importMs": 10.963, "heapAtImportDelta": 7.18, "resultHeapDelta": 0.179, "summaryHeapDelta": 0.071, "history": 0.754, "detailRead": 1.031, "mapJS": 0.504, "geoJSON": 0.186, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 1.153, "extract": 0.005, "extractMax": 0.005, "decode": 7.125, "fitParse": 7.766, "fitParseMax": 7.766, "lookup": 0.176, "save": 6.082, "importMs": 15.398, "heapAtImportDelta": 7.264, "resultHeapDelta": 0.161, "summaryHeapDelta": 0.024, "history": 0.273, "detailRead": 1.04, "mapJS": 0.495, "geoJSON": 0.158, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.444, "extract": 0.005, "extractMax": 0.005, "decode": 8.381, "fitParse": 8.971, "fitParseMax": 8.971, "lookup": 0.241, "save": 1.942, "importMs": 11.648, "heapAtImportDelta": 5.299, "resultHeapDelta": 0.121, "summaryHeapDelta": 0.008, "history": 0.611, "detailRead": 1.001, "mapJS": 0.218, "geoJSON": 0.157, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 1.097, "extract": 0.012, "extractMax": 0.012, "decode": 7.455, "fitParse": 8.229, "fitParseMax": 8.229, "lookup": 0.195, "save": 1.876, "importMs": 11.619, "heapAtImportDelta": 5.223, "resultHeapDelta": 0.135, "summaryHeapDelta": 0.025, "history": 0.728, "detailRead": 0.87, "mapJS": 0.173, "geoJSON": 0.153, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.452, "extract": 0.021, "extractMax": 0.021, "decode": 8.152, "fitParse": 8.861, "fitParseMax": 8.861, "lookup": 0.329, "save": 5.92, "importMs": 15.735, "heapAtImportDelta": 7.287, "resultHeapDelta": 0.171, "summaryHeapDelta": 0.043, "history": 0.508, "detailRead": 1.469, "mapJS": 0.12, "geoJSON": 0.144, "geoBytes": 23885, "rssEndDelta": 0}
+    ],
+    "startRssMiB": 140.211,
+    "processMaxRssMiB": 142.77
+  },
+  "600.zip": {
+    "bytes": 7573,
+    "rows": [
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.651, "extract": 0.663, "extractMax": 0.663, "decode": 8.226, "fitParse": 9.092, "fitParseMax": 9.092, "lookup": 0.154, "save": 1.42, "importMs": 12.037, "heapAtImportDelta": 5.359, "resultHeapDelta": 0.152, "summaryHeapDelta": 0.055, "history": 0.203, "detailRead": 0.818, "mapJS": 0.183, "geoJSON": 0.121, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.413, "extract": 0.221, "extractMax": 0.221, "decode": 7.197, "fitParse": 8.239, "fitParseMax": 8.239, "lookup": 0.463, "save": 4.778, "importMs": 14.177, "heapAtImportDelta": 7.339, "resultHeapDelta": 0.116, "summaryHeapDelta": -0.024, "history": 0.219, "detailRead": 0.71, "mapJS": 0.169, "geoJSON": 0.151, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.363, "extract": 0.635, "extractMax": 0.635, "decode": 7.231, "fitParse": 8.489, "fitParseMax": 8.489, "lookup": 0.463, "save": 5.155, "importMs": 15.175, "heapAtImportDelta": 7.272, "resultHeapDelta": 0.156, "summaryHeapDelta": 0.029, "history": 0.228, "detailRead": 0.726, "mapJS": 0.204, "geoJSON": 0.124, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.976, "extract": 1.129, "extractMax": 1.129, "decode": 8.493, "fitParse": 9.205, "fitParseMax": 9.205, "lookup": 0.2, "save": 1.551, "importMs": 13.192, "heapAtImportDelta": 5.442, "resultHeapDelta": 0.156, "summaryHeapDelta": 0.021, "history": 0.305, "detailRead": 0.774, "mapJS": 0.196, "geoJSON": 0.122, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.876, "extract": 0.857, "extractMax": 0.857, "decode": 6.856, "fitParse": 7.297, "fitParseMax": 7.297, "lookup": 0.168, "save": 1.41, "importMs": 10.744, "heapAtImportDelta": 5.707, "resultHeapDelta": 0.22, "summaryHeapDelta": 0.182, "history": 0.227, "detailRead": 0.717, "mapJS": 0.174, "geoJSON": 0.129, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.269, "extract": 0.134, "extractMax": 0.134, "decode": 6.269, "fitParse": 6.736, "fitParseMax": 6.736, "lookup": 0.163, "save": 4.101, "importMs": 11.448, "heapAtImportDelta": 7.348, "resultHeapDelta": 0.123, "summaryHeapDelta": 0.014, "history": 0.245, "detailRead": 0.674, "mapJS": 0.189, "geoJSON": 0.125, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.485, "extract": 0.156, "extractMax": 0.156, "decode": 5.831, "fitParse": 6.31, "fitParseMax": 6.31, "lookup": 0.149, "save": 4.463, "importMs": 11.605, "heapAtImportDelta": 7.506, "resultHeapDelta": 0.205, "summaryHeapDelta": 0.069, "history": 0.237, "detailRead": 0.698, "mapJS": 0.259, "geoJSON": 0.121, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.36, "extract": 0.588, "extractMax": 0.588, "decode": 6.655, "fitParse": 7.1, "fitParseMax": 7.1, "lookup": 0.165, "save": 1.399, "importMs": 9.647, "heapAtImportDelta": 5.344, "resultHeapDelta": 0.088, "summaryHeapDelta": -0.04, "history": 0.22, "detailRead": 0.677, "mapJS": 0.189, "geoJSON": 0.122, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 100, "transactions": 1, "executions": 6, "read": 0.475, "extract": 0.611, "extractMax": 0.611, "decode": 7.075, "fitParse": 8.095, "fitParseMax": 8.095, "lookup": 0.379, "save": 2.593, "importMs": 12.236, "heapAtImportDelta": 5.234, "resultHeapDelta": 0.173, "summaryHeapDelta": 0.096, "history": 0.198, "detailRead": 0.64, "mapJS": 0.175, "geoJSON": 0.122, "geoBytes": 23885, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 1, "executions": 600, "read": 0.613, "extract": 0.133, "extractMax": 0.133, "decode": 6.884, "fitParse": 7.674, "fitParseMax": 7.674, "lookup": 0.764, "save": 6.5, "importMs": 15.831, "heapAtImportDelta": 7.195, "resultHeapDelta": 0.126, "summaryHeapDelta": -0.003, "history": 0.254, "detailRead": 0.662, "mapJS": 0.053, "geoJSON": 0.122, "geoBytes": 23885, "rssEndDelta": 0}
+    ],
+    "startRssMiB": 142.273,
+    "processMaxRssMiB": 144.91
+  },
+  "600.gpx": {
+    "bytes": 56553,
+    "rows": [
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 0.282, "chunk": 6.495, "chunkMax": 6.4, "gpxParse": 6.64, "save": 1.656, "importMs": 8.669, "heapAtImportDelta": 2.2, "previewRead": 0.896, "library": 0.913, "mapJS": 0.401, "geoJSON": 0.107, "geoBytes": 12755, "toGeoJSON": 10.415, "resultHeapDelta": 0.086, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 0.715, "chunk": 6.124, "chunkMax": 6.093, "gpxParse": 6.264, "save": 0.376, "importMs": 7.739, "heapAtImportDelta": 2.177, "previewRead": 0.289, "library": 0.295, "mapJS": 0.173, "geoJSON": 0.099, "geoBytes": 12755, "toGeoJSON": 8.365, "resultHeapDelta": 0.161, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 0.537, "chunk": 6.124, "chunkMax": 6.019, "gpxParse": 6.331, "save": 1.601, "importMs": 8.641, "heapAtImportDelta": 2.157, "previewRead": 0.547, "library": 0.56, "mapJS": 0.289, "geoJSON": 0.098, "geoBytes": 12755, "toGeoJSON": 9.828, "resultHeapDelta": -0.039, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 0.741, "chunk": 5.45, "chunkMax": 5.42, "gpxParse": 5.596, "save": 1, "importMs": 7.621, "heapAtImportDelta": 2.143, "previewRead": 0.295, "library": 0.3, "mapJS": 0.201, "geoJSON": 0.081, "geoBytes": 12755, "toGeoJSON": 8.292, "resultHeapDelta": 0.154, "rssEndDelta": 0},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 0.278, "chunk": 6.08, "chunkMax": 6.038, "gpxParse": 6.237, "save": 0.347, "importMs": 6.943, "heapAtImportDelta": 2.113, "previewRead": 0.202, "library": 0.206, "mapJS": 0.161, "geoJSON": 0.081, "geoBytes": 12755, "toGeoJSON": 7.451, "resultHeapDelta": 0.058, "rssEndDelta": 0.125}
+    ],
+    "startRssMiB": 141.773,
+    "processMaxRssMiB": 142.207
+  },
+  "21600.fit": {
+    "bytes": 496918,
+    "rows": [
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.997, "extract": 0.016, "extractMax": 0.016, "decode": 79.457, "fitParse": 92.829, "fitParseMax": 92.829, "lookup": 0.186, "save": 44.37, "importMs": 138.674, "heapAtImportDelta": 18.266, "resultHeapDelta": 4.819, "summaryHeapDelta": 0.03, "history": 0.64, "detailRead": 21.818, "mapJS": 4.433, "geoJSON": 5.276, "geoBytes": 845357, "rssEndDelta": 1.227},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.547, "extract": 0.005, "extractMax": 0.005, "decode": 83.916, "fitParse": 94.782, "fitParseMax": 94.782, "lookup": 0.231, "save": 131.609, "importMs": 227.334, "heapAtImportDelta": 21.849, "resultHeapDelta": 4.795, "summaryHeapDelta": 0.008, "history": 0.926, "detailRead": 23.673, "mapJS": 1.2, "geoJSON": 4.294, "geoBytes": 845357, "rssEndDelta": 1.23},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.567, "extract": 0.006, "extractMax": 0.006, "decode": 91.513, "fitParse": 104.396, "fitParseMax": 104.396, "lookup": 0.155, "save": 130.999, "importMs": 236.267, "heapAtImportDelta": 22.3, "resultHeapDelta": 4.874, "summaryHeapDelta": 0.087, "history": 0.558, "detailRead": 25.38, "mapJS": 2.888, "geoJSON": 4.253, "geoBytes": 845357, "rssEndDelta": 1.523},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 1.349, "extract": 0.028, "extractMax": 0.028, "decode": 92.611, "fitParse": 105.359, "fitParseMax": 105.359, "lookup": 0.195, "save": 38.124, "importMs": 145.226, "heapAtImportDelta": 18.196, "resultHeapDelta": 4.754, "summaryHeapDelta": -0.035, "history": 0.466, "detailRead": 26.238, "mapJS": 1.119, "geoJSON": 4.292, "geoBytes": 845357, "rssEndDelta": 1.352},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.454, "extract": 0.004, "extractMax": 0.004, "decode": 109.788, "fitParse": 130.704, "fitParseMax": 130.704, "lookup": 0.43, "save": 35.228, "importMs": 166.969, "heapAtImportDelta": 12.481, "resultHeapDelta": 4.855, "summaryHeapDelta": 0.067, "history": 1.003, "detailRead": 30.2, "mapJS": 2.039, "geoJSON": 4.631, "geoBytes": 845357, "rssEndDelta": 1.426},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.884, "extract": 0.006, "extractMax": 0.006, "decode": 101.322, "fitParse": 120.404, "fitParseMax": 120.404, "lookup": 0.183, "save": 133.993, "importMs": 255.604, "heapAtImportDelta": 14.207, "resultHeapDelta": 4.782, "summaryHeapDelta": -0.004, "history": 1.187, "detailRead": 25.338, "mapJS": 1.387, "geoJSON": 4.522, "geoBytes": 845357, "rssEndDelta": 1.227},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.499, "extract": 0.004, "extractMax": 0.004, "decode": 108.128, "fitParse": 122.839, "fitParseMax": 122.839, "lookup": 0.723, "save": 129.95, "importMs": 254.116, "heapAtImportDelta": 13.923, "resultHeapDelta": 4.877, "summaryHeapDelta": 0.09, "history": 0.525, "detailRead": 26.621, "mapJS": 4.425, "geoJSON": 4.569, "geoBytes": 845357, "rssEndDelta": 1.145},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 1.007, "extract": 0.011, "extractMax": 0.011, "decode": 126.219, "fitParse": 142.574, "fitParseMax": 142.574, "lookup": 0.175, "save": 35.683, "importMs": 179.646, "heapAtImportDelta": 12.165, "resultHeapDelta": 4.78, "summaryHeapDelta": -0.008, "history": 0.87, "detailRead": 25.648, "mapJS": 3.891, "geoJSON": 5.272, "geoBytes": 845357, "rssEndDelta": 1.242},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.515, "extract": 0.004, "extractMax": 0.004, "decode": 102.783, "fitParse": 114.836, "fitParseMax": 114.836, "lookup": 0.176, "save": 35.294, "importMs": 150.897, "heapAtImportDelta": 12.539, "resultHeapDelta": 4.84, "summaryHeapDelta": 0.053, "history": 1.172, "detailRead": 25.718, "mapJS": 1.308, "geoJSON": 5.071, "geoBytes": 845357, "rssEndDelta": 1.113},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.376, "extract": 0.004, "extractMax": 0.004, "decode": 110.287, "fitParse": 128.635, "fitParseMax": 128.635, "lookup": 0.44, "save": 131.593, "importMs": 261.145, "heapAtImportDelta": 14.169, "resultHeapDelta": 4.804, "summaryHeapDelta": 0.017, "history": 0.309, "detailRead": 26.384, "mapJS": 1.203, "geoJSON": 4.974, "geoBytes": 845357, "rssEndDelta": 1.301}
+    ],
+    "startRssMiB": 140.145,
+    "processMaxRssMiB": 163.41
+  },
+  "21600.zip": {
+    "bytes": 256096,
+    "rows": [
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.542, "extract": 19.069, "extractMax": 19.069, "decode": 110.323, "fitParse": 127.465, "fitParseMax": 127.465, "lookup": 0.344, "save": 42.362, "importMs": 190.111, "heapAtImportDelta": 17.951, "resultHeapDelta": 4.83, "summaryHeapDelta": 0.041, "history": 0.945, "detailRead": 29.516, "mapJS": 7.615, "geoJSON": 5.315, "geoBytes": 845357, "rssEndDelta": 1.34},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.517, "extract": 16.927, "extractMax": 16.927, "decode": 117.643, "fitParse": 133.928, "fitParseMax": 133.928, "lookup": 0.195, "save": 151.732, "importMs": 303.408, "heapAtImportDelta": 22.338, "resultHeapDelta": 4.794, "summaryHeapDelta": 0.006, "history": 0.346, "detailRead": 44.769, "mapJS": 7.085, "geoJSON": 6.374, "geoBytes": 845357, "rssEndDelta": 1.473},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.615, "extract": 20.923, "extractMax": 20.923, "decode": 192.465, "fitParse": 217.003, "fitParseMax": 217.003, "lookup": 1.287, "save": 175.909, "importMs": 416.064, "heapAtImportDelta": 21.843, "resultHeapDelta": 4.879, "summaryHeapDelta": 0.099, "history": 0.498, "detailRead": 37.143, "mapJS": 5.807, "geoJSON": 5.838, "geoBytes": 845357, "rssEndDelta": 1.559},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.516, "extract": 19.223, "extractMax": 19.223, "decode": 127.297, "fitParse": 145.671, "fitParseMax": 145.671, "lookup": 0.182, "save": 48.553, "importMs": 214.37, "heapAtImportDelta": 18.323, "resultHeapDelta": 4.761, "summaryHeapDelta": -0.028, "history": 0.809, "detailRead": 30.924, "mapJS": 4.181, "geoJSON": 4.72, "geoBytes": 845357, "rssEndDelta": 1.273},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.31, "extract": 18.5, "extractMax": 18.5, "decode": 144.096, "fitParse": 167.855, "fitParseMax": 167.855, "lookup": 1.049, "save": 50.464, "importMs": 238.579, "heapAtImportDelta": 12.349, "resultHeapDelta": 4.862, "summaryHeapDelta": 0.073, "history": 0.447, "detailRead": 36.267, "mapJS": 6.342, "geoJSON": 4.84, "geoBytes": 845357, "rssEndDelta": 1.547},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 1.137, "extract": 17.537, "extractMax": 17.537, "decode": 127.407, "fitParse": 150.193, "fitParseMax": 150.193, "lookup": 0.286, "save": 152.816, "importMs": 322.114, "heapAtImportDelta": 14.244, "resultHeapDelta": 4.772, "summaryHeapDelta": -0.014, "history": 0.429, "detailRead": 28.838, "mapJS": 3.97, "geoJSON": 4.873, "geoBytes": 845357, "rssEndDelta": 1.266},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.379, "extract": 19.164, "extractMax": 19.164, "decode": 129.462, "fitParse": 146.554, "fitParseMax": 146.554, "lookup": 0.191, "save": 147.553, "importMs": 314, "heapAtImportDelta": 13.514, "resultHeapDelta": 4.895, "summaryHeapDelta": 0.109, "history": 0.41, "detailRead": 34.327, "mapJS": 4.485, "geoJSON": 5.809, "geoBytes": 845357, "rssEndDelta": 1.227},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.698, "extract": 18.174, "extractMax": 18.174, "decode": 132.18, "fitParse": 154.126, "fitParseMax": 154.126, "lookup": 0.419, "save": 50.716, "importMs": 224.314, "heapAtImportDelta": 12.264, "resultHeapDelta": 4.781, "summaryHeapDelta": -0.007, "history": 0.484, "detailRead": 30.707, "mapJS": 4.418, "geoJSON": 4.326, "geoBytes": 845357, "rssEndDelta": 1.227},
+      {"batch": 100, "transactions": 1, "executions": 216, "read": 0.597, "extract": 19.552, "extractMax": 19.552, "decode": 126.529, "fitParse": 151.447, "fitParseMax": 151.447, "lookup": 0.585, "save": 44.54, "importMs": 216.878, "heapAtImportDelta": 12.319, "resultHeapDelta": 4.847, "summaryHeapDelta": 0.06, "history": 0.341, "detailRead": 29.525, "mapJS": 2.295, "geoJSON": 4.698, "geoBytes": 845357, "rssEndDelta": 1.23},
+      {"batch": 1, "transactions": 1, "executions": 21600, "read": 0.372, "extract": 15.708, "extractMax": 15.708, "decode": 115.804, "fitParse": 133.936, "fitParseMax": 133.936, "lookup": 0.408, "save": 144.556, "importMs": 295.07, "heapAtImportDelta": 14.01, "resultHeapDelta": 4.776, "summaryHeapDelta": -0.012, "history": 0.35, "detailRead": 27.912, "mapJS": 1.107, "geoJSON": 5.021, "geoBytes": 845357, "rssEndDelta": 1.234}
+    ],
+    "startRssMiB": 141.152,
+    "processMaxRssMiB": 164.344
+  },
+  "21600.gpx": {
+    "bytes": 2030553,
+    "rows": [
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 3.862, "chunk": 88.676, "chunkMax": 7.137, "gpxParse": 124.518, "save": 5.204, "importMs": 133.856, "heapAtImportDelta": 9.912, "previewRead": 2.957, "library": 2.965, "mapJS": 3.491, "geoJSON": 3.42, "geoBytes": 448343, "toGeoJSON": 143.918, "resultHeapDelta": 1.52, "rssEndDelta": 0.75},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 3.727, "chunk": 90.801, "chunkMax": 7.571, "gpxParse": 128.264, "save": 3.483, "importMs": 135.665, "heapAtImportDelta": 9.896, "previewRead": 2.548, "library": 2.561, "mapJS": 4.227, "geoJSON": 3.787, "geoBytes": 448343, "toGeoJSON": 146.5, "resultHeapDelta": 1.505, "rssEndDelta": 0.543},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 4.74, "chunk": 92.547, "chunkMax": 7.647, "gpxParse": 131.783, "save": 5.438, "importMs": 142.19, "heapAtImportDelta": 9.9, "previewRead": 2.578, "library": 2.584, "mapJS": 0.544, "geoJSON": 2.845, "geoBytes": 448343, "toGeoJSON": 148.29, "resultHeapDelta": 1.512, "rssEndDelta": 0.426},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 3.076, "chunk": 80.554, "chunkMax": 6.783, "gpxParse": 114.204, "save": 4.073, "importMs": 121.778, "heapAtImportDelta": 9.882, "previewRead": 2.634, "library": 2.643, "mapJS": 0.504, "geoJSON": 3.73, "geoBytes": 448343, "toGeoJSON": 129.052, "resultHeapDelta": 1.491, "rssEndDelta": 0.215},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 2.326, "chunk": 85.994, "chunkMax": 8.472, "gpxParse": 123.822, "save": 4.441, "importMs": 130.857, "heapAtImportDelta": 9.886, "previewRead": 2.432, "library": 2.438, "mapJS": 0.564, "geoJSON": 2.783, "geoBytes": 448343, "toGeoJSON": 136.769, "resultHeapDelta": 1.504, "rssEndDelta": 0.012}
+    ],
+    "startRssMiB": 140.16,
+    "processMaxRssMiB": 159.441
+  },
+  "multi.zip": {
+    "bytes": 1024301,
+    "rows": [
+      {"batch": 100, "transactions": 4, "executions": 864, "read": 0.816, "extract": 23.91, "extractMax": 23.91, "decode": 452.575, "fitParse": 507.788, "fitParseMax": 149.85, "lookup": 1.024, "save": 206.295, "importMs": 740.201, "heapAtImportDelta": 41.34, "resultHeapDelta": 19.213, "summaryHeapDelta": 0.066, "history": 1.077, "detailRead": 25.747, "mapJS": 4.477, "geoJSON": 5.316, "geoBytes": 845357, "rssEndDelta": 1.223},
+      {"batch": 1, "transactions": 4, "executions": 86400, "read": 0.729, "extract": 29.505, "extractMax": 29.505, "decode": 387.882, "fitParse": 432.045, "fitParseMax": 126.764, "lookup": 1.898, "save": 615.761, "importMs": 1080.27, "heapAtImportDelta": 44.784, "resultHeapDelta": 19.162, "summaryHeapDelta": 0.015, "history": 0.376, "detailRead": 30.573, "mapJS": 1.206, "geoJSON": 4.593, "geoBytes": 845357, "rssEndDelta": 1.965},
+      {"batch": 1, "transactions": 4, "executions": 86400, "read": 0.755, "extract": 24.314, "extractMax": 24.314, "decode": 397.842, "fitParse": 444.949, "fitParseMax": 131.934, "lookup": 5.331, "save": 626.57, "importMs": 1102.219, "heapAtImportDelta": 35.355, "resultHeapDelta": 19.186, "summaryHeapDelta": 0.046, "history": 0.32, "detailRead": 28.761, "mapJS": 4.791, "geoJSON": 5.77, "geoBytes": 845357, "rssEndDelta": 1.73},
+      {"batch": 100, "transactions": 4, "executions": 864, "read": 0.579, "extract": 25.647, "extractMax": 25.647, "decode": 417.223, "fitParse": 471.462, "fitParseMax": 125.934, "lookup": 3.011, "save": 202.372, "importMs": 703.471, "heapAtImportDelta": 32.23, "resultHeapDelta": 19.17, "summaryHeapDelta": 0.022, "history": 0.906, "detailRead": 23.702, "mapJS": 2.166, "geoJSON": 4.704, "geoBytes": 845357, "rssEndDelta": 1.305},
+      {"batch": 100, "transactions": 4, "executions": 864, "read": 1.404, "extract": 22.85, "extractMax": 22.85, "decode": 408.039, "fitParse": 464.446, "fitParseMax": 129.397, "lookup": 0.983, "save": 183.839, "importMs": 673.978, "heapAtImportDelta": 40.184, "resultHeapDelta": 19.189, "summaryHeapDelta": 0.041, "history": 1.227, "detailRead": 23.736, "mapJS": 1.179, "geoJSON": 4.737, "geoBytes": 845357, "rssEndDelta": 1.234},
+      {"batch": 1, "transactions": 4, "executions": 86400, "read": 0.732, "extract": 28.722, "extractMax": 28.722, "decode": 410.913, "fitParse": 461.423, "fitParseMax": 139.547, "lookup": 1.786, "save": 595.12, "importMs": 1088.089, "heapAtImportDelta": 45.436, "resultHeapDelta": 19.167, "summaryHeapDelta": 0.028, "history": 0.862, "detailRead": 30.85, "mapJS": 2.301, "geoJSON": 5.043, "geoBytes": 845357, "rssEndDelta": 1.598},
+      {"batch": 1, "transactions": 4, "executions": 86400, "read": 0.747, "extract": 28.107, "extractMax": 28.107, "decode": 379.127, "fitParse": 450.036, "fitParseMax": 132.269, "lookup": 1.567, "save": 554.213, "importMs": 1035.039, "heapAtImportDelta": 25.064, "resultHeapDelta": 19.2, "summaryHeapDelta": 0.055, "history": 0.51, "detailRead": 27.3, "mapJS": 1.668, "geoJSON": 4.46, "geoBytes": 845357, "rssEndDelta": 1.547},
+      {"batch": 100, "transactions": 4, "executions": 864, "read": 1.505, "extract": 29.259, "extractMax": 29.259, "decode": 364.257, "fitParse": 401.051, "fitParseMax": 123.891, "lookup": 1.615, "save": 177.211, "importMs": 611.493, "heapAtImportDelta": 40.57, "resultHeapDelta": 19.168, "summaryHeapDelta": 0.021, "history": 0.415, "detailRead": 32.852, "mapJS": 1.358, "geoJSON": 4.989, "geoBytes": 845357, "rssEndDelta": 1.297},
+      {"batch": 100, "transactions": 4, "executions": 864, "read": 1.338, "extract": 27.297, "extractMax": 27.297, "decode": 460.321, "fitParse": 508.257, "fitParseMax": 133.661, "lookup": 2.54, "save": 212.591, "importMs": 752.358, "heapAtImportDelta": 41.319, "resultHeapDelta": 19.189, "summaryHeapDelta": 0.042, "history": 0.627, "detailRead": 27.773, "mapJS": 2.939, "geoJSON": 5.173, "geoBytes": 845357, "rssEndDelta": 1.516},
+      {"batch": 1, "transactions": 4, "executions": 86400, "read": 2.061, "extract": 32.125, "extractMax": 32.125, "decode": 448.774, "fitParse": 492.025, "fitParseMax": 144.952, "lookup": 1.578, "save": 632.48, "importMs": 1160.919, "heapAtImportDelta": 46.109, "resultHeapDelta": 19.175, "summaryHeapDelta": 0.027, "history": 1.245, "detailRead": 33.537, "mapJS": 4.629, "geoJSON": 4.927, "geoBytes": 845357, "rssEndDelta": 1.195}
+    ],
+    "startRssMiB": 142.414,
+    "processMaxRssMiB": 191.375
+  },
+  "150000.gpx": {
+    "bytes": 14100153,
+    "rows": [
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 10.078, "chunk": 494.502, "chunkMax": 7.957, "gpxParse": 742.528, "save": 24.923, "importMs": 777.644, "heapAtImportDelta": 39.862, "previewRead": 23.043, "library": 23.058, "mapJS": 24.734, "geoJSON": 25.702, "geoBytes": 3111527, "toGeoJSON": 851.699, "resultHeapDelta": 10.326, "rssEndDelta": 1.664},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 14.129, "chunk": 492.038, "chunkMax": 6.298, "gpxParse": 740.054, "save": 24.119, "importMs": 778.572, "heapAtImportDelta": 51.736, "previewRead": 21.831, "library": 21.849, "mapJS": 23.223, "geoJSON": 22.122, "geoBytes": 3111527, "toGeoJSON": 846.303, "resultHeapDelta": 10.326, "rssEndDelta": 1.609},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 12.301, "chunk": 447.372, "chunkMax": 6.317, "gpxParse": 697.215, "save": 21.751, "importMs": 731.455, "heapAtImportDelta": 51.726, "previewRead": 19.797, "library": 19.821, "mapJS": 9.775, "geoJSON": 20.558, "geoBytes": 3111527, "toGeoJSON": 782.083, "resultHeapDelta": 10.315, "rssEndDelta": 1.16},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 13.756, "chunk": 451.788, "chunkMax": 5.733, "gpxParse": 705.297, "save": 22.118, "importMs": 741.36, "heapAtImportDelta": 51.726, "previewRead": 19.945, "library": 19.955, "mapJS": 9.994, "geoJSON": 22.008, "geoBytes": 3111527, "toGeoJSON": 793.75, "resultHeapDelta": 10.321, "rssEndDelta": 1.195},
+      {"batch": 1, "transactions": 0, "executions": 0, "read": 8.912, "chunk": 448.454, "chunkMax": 5.337, "gpxParse": 701.926, "save": 22.775, "importMs": 733.722, "heapAtImportDelta": 51.719, "previewRead": 20.39, "library": 20.4, "mapJS": 16.299, "geoJSON": 22.127, "geoBytes": 3111527, "toGeoJSON": 794.016, "resultHeapDelta": 10.314, "rssEndDelta": 1.156}
+    ],
+    "startRssMiB": 139.883,
+    "processMaxRssMiB": 208.469
+  },
+  "history": {
+    "100": {
+      "lookup": [
+        "SCAN activities"
+      ],
+      "history": [
+        "SCAN activities",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "rows": [
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 2.206, "miss100": 2.287, "history": 0.259},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 2.425, "miss100": 2.52, "history": 0.23},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 2.423, "miss100": 2.514, "history": 0.259},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 2.548, "miss100": 2.647, "history": 0.226},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 2.448, "miss100": 2.539, "history": 0.216}
+      ]
+    },
+    "1000": {
+      "lookup": [
+        "SCAN activities"
+      ],
+      "history": [
+        "SCAN activities",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "rows": [
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 6.387, "miss100": 6.464, "history": 1.807},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 6.384, "miss100": 6.464, "history": 1.821},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 6.291, "miss100": 6.351, "history": 1.699},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 6.258, "miss100": 6.319, "history": 3.511},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 8.231, "miss100": 8.292, "history": 1.257}
+      ]
+    },
+    "10000": {
+      "lookup": [
+        "SCAN activities"
+      ],
+      "history": [
+        "SCAN activities",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "rows": [
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 45.526, "miss100": 45.618, "history": 14.676},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 44.324, "miss100": 44.404, "history": 13.16},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 44.081, "miss100": 44.158, "history": 14.637},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 43.61, "miss100": 43.679, "history": 16.034},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 43.949, "miss100": 44.025, "history": 13.125}
+      ]
+    },
+    "100-index": {
+      "lookup": [
+        "SEARCH activities USING INDEX bench_lookup (source=? AND startTime=?)"
+      ],
+      "history": [
+        "SCAN activities",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "rows": [
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 2.188, "miss100": 2.287, "history": 0.219},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 5.618, "miss100": 5.693, "history": 0.372},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.752, "miss100": 1.806, "history": 0.184},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.716, "miss100": 1.768, "history": 0.175},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.683, "miss100": 1.737, "history": 0.17}
+      ]
+    },
+    "1000-index": {
+      "lookup": [
+        "SEARCH activities USING INDEX bench_lookup (source=? AND startTime=?)"
+      ],
+      "history": [
+        "SCAN activities",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "rows": [
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.695, "miss100": 1.735, "history": 1.215},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.692, "miss100": 1.731, "history": 1.222},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.708, "miss100": 1.747, "history": 1.259},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.669, "miss100": 1.708, "history": 1.323},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.759, "miss100": 1.81, "history": 1.331}
+      ]
+    },
+    "10000-index": {
+      "lookup": [
+        "SEARCH activities USING INDEX bench_lookup (source=? AND startTime=?)"
+      ],
+      "history": [
+        "SCAN activities",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "rows": [
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.864, "miss100": 1.898, "history": 12.713},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.797, "miss100": 1.83, "history": 13.054},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.718, "miss100": 1.752, "history": 13.92},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.598, "miss100": 1.631, "history": 12.994},
+        {"batch": 1, "transactions": 0, "executions": 0, "lookup": 1.662, "miss100": 1.696, "history": 13.179}
+      ]
+    }
+  }
+}

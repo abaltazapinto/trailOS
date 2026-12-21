@@ -68,6 +68,42 @@ export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   return database;
 }
 
+// Seven parameters per point keeps a full batch at 700, below SQLite's legacy limit of 999.
+const TRACK_POINT_BATCH_SIZE = 100;
+
+function trackPointInsert(count: number): string {
+  const values = Array(count).fill('(?, ?, ?, ?, ?, ?, ?)').join(', ');
+  return `INSERT INTO track_points
+    (activityId, pointIndex, latitude, longitude, timestamp, elevation, heartRate)
+    VALUES ${values}`;
+}
+
+async function insertTrackPoints(transaction: SQLite.SQLiteDatabase, id: string, points: GpsTrackPoint[]) {
+  const statement = points.length >= TRACK_POINT_BATCH_SIZE
+    ? await transaction.prepareAsync(trackPointInsert(TRACK_POINT_BATCH_SIZE))
+    : undefined;
+  try {
+    for (let start = 0; start < points.length; start += TRACK_POINT_BATCH_SIZE) {
+      const end = Math.min(start + TRACK_POINT_BATCH_SIZE, points.length);
+      const params: SQLite.SQLiteBindValue[] = [];
+      for (let index = start; index < end; index++) {
+        const point = points[index];
+        params.push(
+          id, index, point.latitude, point.longitude, point.timestamp?.toISOString() ?? null,
+          point.elevation ?? null, point.heartRate ?? null,
+        );
+      }
+      if (statement && end - start === TRACK_POINT_BATCH_SIZE) {
+        await statement.executeAsync(params);
+      } else {
+        await transaction.runAsync(trackPointInsert(end - start), params);
+      }
+    }
+  } finally {
+    await statement?.finalizeAsync();
+  }
+}
+
 /** Saves a completed activity atomically; dates are stored as ISO strings. */
 export async function saveCompletedActivity(activity: Omit<Activity, 'id'>): Promise<string> {
   if (!activity.endTime) throw new Error('Only completed activities can be saved.');
@@ -87,21 +123,7 @@ export async function saveCompletedActivity(activity: Omit<Activity, 'id'>): Pro
       id, activity.source, activity.sport, activity.startTime.toISOString(), endTime,
       activity.duration, activity.distance, activity.averageSpeed, activity.elevationGain ?? null,
     );
-    const statement = await transaction.prepareAsync(
-      `INSERT INTO track_points
-       (activityId, pointIndex, latitude, longitude, timestamp, elevation, heartRate)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    );
-    try {
-      for (const [index, point] of activity.trackPoints.entries()) {
-        await statement.executeAsync(
-          id, index, point.latitude, point.longitude, point.timestamp?.toISOString() ?? null,
-          point.elevation ?? null, point.heartRate ?? null,
-        );
-      }
-    } finally {
-      await statement.finalizeAsync();
-    }
+    await insertTrackPoints(transaction, id, activity.trackPoints);
   });
   return id;
 }
