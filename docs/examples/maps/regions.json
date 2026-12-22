@@ -1,0 +1,14 @@
+[
+  {
+    "id": "valongo",
+    "name": "Valongo",
+    "bounds": [-8.6, 41.13, -8.42, 41.25],
+    "style": "/styles/valongo.json"
+  },
+  {
+    "id": "arouca-freita",
+    "name": "Arouca–Freita",
+    "bounds": [-8.46, 40.76, -8, 41.04],
+    "style": "/styles/arouca-freita.json"
+  }
+]
