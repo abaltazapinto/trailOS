@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import RouteMap from '../../components/RouteMap';
 import type { PlannedRoute } from '../../domain/plannedRoute';
 import { getPlannedRoute } from '../../storage/plannedRoutes';
 import { colors, spacing, typography } from '../../ui/theme';
+import PreviewMap from './PreviewMap';
 
 export default function PlannedRouteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,8 +32,7 @@ function RoutePreview({ id }: { id: string }) {
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       {route ? (
         <>
-          <RouteMap style={styles.map} segments={route.segments} fitRoute showRouteMarkers
-            showUserLocation={false} followUser={false} />
+          <PreviewMap segments={route.segments} />
           <ScrollView style={styles.details} contentContainerStyle={styles.content}>
             <Text accessibilityRole="header" style={styles.name}>{route.name}</Text>
             <Text style={styles.summary}>
@@ -52,7 +51,6 @@ function RoutePreview({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  map: { flex: 1 },
   details: { flexGrow: 0, maxHeight: '40%' },
   content: { padding: spacing.lg, gap: spacing.xs },
   name: { ...typography.title, color: colors.textPrimary },

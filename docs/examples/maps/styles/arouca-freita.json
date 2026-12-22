@@ -1,0 +1,152 @@
+{
+  "version": 8,
+  "name": "Arouca–Freita Outdoor",
+  "glyphs": "https://maps.example.org/fonts/{fontstack}/{range}.pbf",
+  "sources": {
+    "osm": {
+      "type": "vector",
+      "tiles": ["https://maps.example.org/arouca-freita/{z}/{x}/{y}"],
+      "bounds": [-8.46,40.76,-8,41.04],
+      "minzoom": 10,
+      "maxzoom": 15,
+      "attribution": "<a href=\"https://maps.example.org/credits.html\">© OpenStreetMap contributors · DGT / Mapterhorn</a>"
+    },
+    "dem": {
+      "type": "raster-dem",
+      "encoding": "terrarium",
+      "tileSize": 512,
+      "tiles": ["https://maps.example.org/arouca-freita-dem/{z}/{x}/{y}"],
+      "bounds": [-8.46,40.76,-8,41.04],
+      "minzoom": 8,
+      "maxzoom": 12
+    },
+    "lines": {
+      "type": "vector",
+      "tiles": ["https://maps.example.org/arouca-freita-contours/{z}/{x}/{y}"],
+      "bounds": [-8.46,40.76,-8,41.04],
+      "minzoom": 11,
+      "maxzoom": 14
+    },
+    "names": {"type":"geojson","data":"https://maps.example.org/regions/arouca-freita/names.geojson"}
+  },
+  "layers": [
+    {"id":"base","type":"background","paint":{"background-color":"#faf5e8"}},
+    {"id":"forest","type":"fill","source":"osm","source-layer":"forest","paint":{"fill-color":"#c6dfb4"}},
+    {"id":"shade","type":"hillshade","source":"dem","paint":{"hillshade-exaggeration":0.43}},
+    {
+      "id": "minor",
+      "minzoom": 13,
+      "filter": ["!",["==",["%",["get","ele"],50],0]],
+      "type": "line",
+      "source": "lines",
+      "paint": {
+        "line-color": "#845633",
+        "line-width": ["interpolate",["linear"],["zoom"],12,0.45,16,0.95],
+        "line-opacity": 0.38
+      },
+      "source-layer": "contour"
+    },
+    {
+      "id": "major",
+      "minzoom": 11,
+      "filter": ["==",["%",["get","ele"],50],0],
+      "type": "line",
+      "source": "lines",
+      "paint": {
+        "line-color": "#845633",
+        "line-width": ["interpolate",["linear"],["zoom"],12,0.8,16,1.6],
+        "line-opacity": 0.67
+      },
+      "source-layer": "contour"
+    },
+    {"id":"water","type":"fill","source":"osm","source-layer":"water","paint":{"fill-color":"#8eccdf"}},
+    {
+      "id": "streams",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "streams",
+      "paint": {"line-color":"#3294b6","line-width":["interpolate",["linear"],["zoom"],12,1,16,2.4]}
+    },
+    {
+      "id": "roads",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "roads",
+      "paint": {"line-color":"#878579","line-width":["interpolate",["linear"],["zoom"],12,1,16,5]},
+      "filter": ["!",["in",["get","highway"],["literal",["path","track","footway","bridleway"]]]]
+    },
+    {
+      "id": "centres",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "roads",
+      "paint": {"line-color":"#fffdf7","line-width":["interpolate",["linear"],["zoom"],12,0.2,16,3.2]},
+      "filter": ["!",["in",["get","highway"],["literal",["path","track","footway","bridleway"]]]]
+    },
+    {
+      "id": "paths",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#ad4017",
+        "line-width": ["interpolate",["linear"],["zoom"],12,1.3,16,2.8],
+        "line-dasharray": [2,1.4]
+      },
+      "filter": ["in",["get","highway"],["literal",["path","track","footway","bridleway"]]]
+    },
+    {
+      "id": "heights",
+      "source": "lines",
+      "filter": ["==",["%",["get","ele"],50],0],
+      "minzoom": 12,
+      "type": "symbol",
+      "layout": {
+        "symbol-placement": "line",
+        "text-field": ["to-string",["get","ele"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 11,
+        "symbol-spacing": 320,
+        "text-padding": 5
+      },
+      "paint": {"text-color":"#764322","text-halo-color":"#fffcf0","text-halo-width":1.6},
+      "source-layer": "contour"
+    },
+    {
+      "id": "geography",
+      "source": "names",
+      "filter": ["==",["geometry-type"],"LineString"],
+      "minzoom": 12,
+      "type": "symbol",
+      "layout": {
+        "symbol-placement": "line",
+        "text-field": ["get","name"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 13,
+        "symbol-spacing": 320,
+        "text-padding": 5
+      },
+      "paint": {
+        "text-color": ["case",["==",["get","kind"],"river"],"#05658a","#504133"],
+        "text-halo-color": "#fffcf0",
+        "text-halo-width": 1.6
+      }
+    },
+    {
+      "id": "places",
+      "source": "names",
+      "filter": ["==",["geometry-type"],"Point"],
+      "minzoom": 11,
+      "type": "symbol",
+      "layout": {
+        "symbol-placement": "point",
+        "text-field": ["get","name"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["match",["get","kind"],["city","town"],17,13],
+        "symbol-spacing": 320,
+        "text-padding": 5
+      },
+      "paint": {"text-color":"#183d32","text-halo-color":"#fffcf0","text-halo-width":1.6}
+    }
+  ]
+}

@@ -1,18 +1,21 @@
 import {
-  Camera, GeoJSONSource, type InitialViewState, Layer, type LngLatBounds, Map, NativeUserLocation,
+  Camera, GeoJSONSource, type InitialViewState, Layer, Map, NativeUserLocation, type StyleSpecification,
 } from '@maplibre/maplibre-react-native';
 import { useMemo, useRef } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { GpsTrackPoint } from '../domain/activity';
 import type { RouteCoordinate } from '../domain/plannedRoute';
+import { trackBounds } from '../domain/trackBounds';
 import { colors } from '../ui/theme';
 
-/**
- * OpenFreeMap "dark": OpenStreetMap vector tiles with no API key or account.
- * This is the only place that names the tile provider.
- */
+// Recorder, Activity Detail and new route previews always start on Dark.
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+
+const GEOMETRY_ONLY: StyleSpecification = {
+  version: 8, sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': colors.surface } }],
+};
 
 const DEFAULT_ZOOM = 15;
 const ROUTE_PADDING = { top: 36, right: 36, bottom: 36, left: 36 };
@@ -21,24 +24,6 @@ const MIN_BOUNDS_SPAN_DEGREES = 1e-5;
 
 /** The Recorder's original camera: fixed zoom, positioned by user tracking. */
 const RECORDER_VIEW_STATE: InitialViewState = { zoom: DEFAULT_ZOOM };
-
-/** Bounds of the finite coordinates in one pass; null when there are none. */
-function trackBounds(segments: RouteCoordinate[][]): LngLatBounds | null {
-  let west = Infinity;
-  let south = Infinity;
-  let east = -Infinity;
-  let north = -Infinity;
-  for (const segment of segments) {
-    for (const [longitude, latitude] of segment) {
-      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) continue;
-      west = Math.min(west, longitude);
-      east = Math.max(east, longitude);
-      south = Math.min(south, latitude);
-      north = Math.max(north, latitude);
-    }
-  }
-  return west <= east ? [west, south, east, north] : null;
-}
 
 /** Fits the whole route, or centres on it when it collapses to one position. */
 function routeViewState(segments: RouteCoordinate[][]): InitialViewState {
@@ -63,12 +48,16 @@ type RouteMapProps = RouteGeometry & {
   fitRoute?: boolean;
   showRouteMarkers?: boolean;
   style?: StyleProp<ViewStyle>;
+  basemap?: 'dark' | 'geometry' | StyleSpecification;
+  onMapError?: () => void;
 };
 
-/** Dark outdoor map with an optional route line and the user's position. */
+/** Native map with an optional route line and the user's position. */
 export default function RouteMap({
   track, segments, showUserLocation, followUser, onMapGesture, fitRoute = false, showRouteMarkers = false, style,
+  basemap = 'dark', onMapError,
 }: RouteMapProps) {
+  const routeColor = typeof basemap === 'object' ? '#005547' : colors.accent;
   const touchingMap = useRef(false);
   const paths = useMemo(() => {
     if (segments) return segments.filter((segment) => segment.length > 0);
@@ -110,7 +99,8 @@ export default function RouteMap({
   return (
     <Map
       style={style}
-      mapStyle={MAP_STYLE_URL}
+      mapStyle={basemap === 'dark' ? MAP_STYLE_URL : basemap === 'geometry' ? GEOMETRY_ONLY : basemap}
+      onDidFailLoadingMap={onMapError}
       attribution
       logo={false}
       compass={false}
@@ -140,7 +130,7 @@ export default function RouteMap({
             id="route-line"
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-            paint={{ 'line-color': colors.accent, 'line-width': 5 }}
+            paint={{ 'line-color': routeColor, 'line-width': 5 }}
           />
         </GeoJSONSource>
       )}
@@ -148,7 +138,7 @@ export default function RouteMap({
         <GeoJSONSource id="isolated-points" data={{
           type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: isolated },
         }}>
-          <Layer id="isolated-dots" type="circle" paint={{ 'circle-radius': 4, 'circle-color': colors.accent }} />
+          <Layer id="isolated-dots" type="circle" paint={{ 'circle-radius': 4, 'circle-color': routeColor }} />
         </GeoJSONSource>
       )}
       {markers && (
@@ -157,10 +147,11 @@ export default function RouteMap({
             'circle-color': ['match', ['get', 'label'], 'F', colors.warning, colors.accent],
             'circle-radius': 14, 'circle-stroke-color': colors.bg, 'circle-stroke-width': 2,
           }} />
-          <Layer id="route-marker-labels" type="symbol" layout={{
+          {/* The geometry-only style has no remote glyphs. */}
+          {basemap !== 'geometry' && <Layer id="route-marker-labels" type="symbol" layout={{
             'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 14,
             'text-allow-overlap': true, 'text-ignore-placement': true,
-          }} paint={{ 'text-color': colors.bg }} />
+          }} paint={{ 'text-color': colors.bg }} />}
         </GeoJSONSource>
       )}
     </Map>
